@@ -31,7 +31,11 @@ class DischargeFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         BatteryLive.addListener(listener)
-        render(BatteryLive.snap)
+        try {
+            render(BatteryLive.snap)
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "render discharge failed", t)
+        }
     }
 
     override fun onStop() {
@@ -96,7 +100,9 @@ class DischargeFragment : Fragment() {
         val levelDrop = (sess.startLevel - level).coerceAtLeast(0)
         val dropPct = if (sess.startLevel > 0) levelDrop else 0
         b.totalPercent.text = "$dropPct%"
-        b.totalDetail.text = "${Fmt.mah(sess.mah)} em ${Fmt.duration(System.currentTimeMillis() - sess.startTs)}"
+        b.totalDetail.text = if (sess.startTs > 0L)
+            "${Fmt.mah(sess.mah)} em ${Fmt.duration(System.currentTimeMillis() - sess.startTs)}"
+        else "—"
 
         b.screenMah.text = Fmt.mah(sess.screenOnMah)
         b.screenShare.text = "${Fmt.duration(sess.screenOnS * 1000)} na tela"

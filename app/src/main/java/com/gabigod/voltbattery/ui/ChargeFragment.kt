@@ -32,8 +32,12 @@ class ChargeFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         BatteryLive.addListener(listener)
-        render(BatteryLive.snap)
-        renderLastCharge()
+        try {
+            render(BatteryLive.snap)
+            renderLastCharge()
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "render charge failed", t)
+        }
     }
 
     override fun onStop() {

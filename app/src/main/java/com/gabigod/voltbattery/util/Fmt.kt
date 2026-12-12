@@ -22,7 +22,7 @@ object Fmt {
     fun temp(c: Float): String = String.format(LOCALE, "%.1f °C", c)
 
     /** 3936 -> "3.936 mV" */
-    fun mv(v: Int): String = String.format(LOCALE, "%,.0f mV", v)
+    fun mv(v: Int): String = String.format(LOCALE, "%,.0f mV", v.toFloat())
 
     /** 1.83f -> "1,8%/h" (sign preserved for discharge rates) */
     fun rate(r: Float): String = String.format(LOCALE, "%.1f%%/h", r)

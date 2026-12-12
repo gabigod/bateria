@@ -30,7 +30,11 @@ class HistoryFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
-        refresh()
+        try {
+            refresh()
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "history refresh failed", t)
+        }
     }
 
     override fun onDestroyView() {

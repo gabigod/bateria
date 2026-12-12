@@ -33,7 +33,11 @@ class HealthFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         BatteryLive.addListener(listener)
-        render(BatteryLive.snap)
+        try {
+            render(BatteryLive.snap)
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "render health failed", t)
+        }
     }
 
     override fun onStop() {
