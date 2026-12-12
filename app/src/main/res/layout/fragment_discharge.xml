@@ -47,7 +47,7 @@
                     android:layout_height="26dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_est_combined"
-                    app:tint="@color/orange" />
+                    android:tint="@color/orange" />
 
                 <TextView
                     android:id="@+id/estCombinedValue"
@@ -80,7 +80,7 @@
                     android:layout_height="26dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_est_screen"
-                    app:tint="@color/orange" />
+                    android:tint="@color/orange" />
 
                 <TextView
                     android:id="@+id/estScreenValue"
@@ -113,7 +113,7 @@
                     android:layout_height="26dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_est_idle"
-                    app:tint="@color/orange" />
+                    android:tint="@color/orange" />
 
                 <TextView
                     android:id="@+id/estIdleValue"

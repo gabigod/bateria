@@ -19,12 +19,6 @@
     <style name="Widget.Volt.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="itemIconTint">@color/nav_item_color</item>
         <item name="itemTextColor">@color/nav_item_color</item>
-        <item name="itemActiveIndicatorStyle">@style/Widget.Volt.NavIndicator</item>
         <item name="android:background">@color/surface</item>
-        <item name="elevation">0dp</item>
-    </style>
-
-    <style name="Widget.Volt.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/card</item>
     </style>
 </resources>
