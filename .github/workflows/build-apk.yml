@@ -46,3 +46,20 @@ jobs:
           name: Volt-Battery-Lab
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Commit APK to dist/
+        if: success()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p dist
+          rm -f dist/*.apk
+          cp app/build/outputs/apk/release/*.apk dist/
+          git add -f dist
+          if git diff --cached --quiet; then
+            echo "APK unchanged"
+          else
+            git commit -m "chore: update release APK [skip ci]"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
