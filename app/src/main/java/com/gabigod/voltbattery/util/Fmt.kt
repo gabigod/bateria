@@ -39,12 +39,12 @@ object Fmt {
             totalSec < 48 * 3600 -> {
                 val h = totalSec / 3600
                 val m = (totalSec % 3600) / 60
-                if (m == 0) "${h}h" else "${h}h ${m}min"
+                if (m == 0L) "${h}h" else "${h}h ${m}min"
             }
             else -> {
                 val d = totalSec / 86400
                 val h = (totalSec % 86400) / 3600
-                if (h == 0) "${d}d" else "${d}d ${h}h"
+                if (h == 0L) "${d}d" else "${d}d ${h}h"
             }
         }
     }

@@ -156,7 +156,8 @@ class MonitorService : Service() {
         // Fuel-gauge readings (µA / µAh); -1 when the device does not expose them.
         val rawNow = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         val rawCounter = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-        val cycles = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CYCLE_COUNT)
+        // Cycle count is reported as an intent extra (Android 14+, device dependent).
+        val cycles = sticky.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)
 
         val magMa = if (rawNow == Int.MIN_VALUE || rawNow == 0) 0f else abs(rawNow) / 1000f
         val currentMa = when {
