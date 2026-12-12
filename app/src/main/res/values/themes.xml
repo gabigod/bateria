@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Volt" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/lime</item>
+        <item name="colorOnPrimary">@color/bg</item>
+        <item name="colorSecondary">@color/green</item>
+        <item name="colorOnSecondary">@color/bg</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOutline">@color/card_edge</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="bottomNavigationStyle">@style/Widget.Volt.BottomNav</item>
+    </style>
+
+    <style name="Widget.Volt.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="itemIconTint">@color/nav_item_color</item>
+        <item name="itemTextColor">@color/nav_item_color</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Volt.NavIndicator</item>
+        <item name="android:background">@color/surface</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <style name="Widget.Volt.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/card</item>
+    </style>
+</resources>

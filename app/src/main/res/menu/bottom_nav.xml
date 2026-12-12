@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_discharge"
+        android:icon="@drawable/ic_discharge"
+        android:title="@string/tab_discharge" />
+    <item
+        android:id="@+id/nav_charge"
+        android:icon="@drawable/ic_charge"
+        android:title="@string/tab_charge" />
+    <item
+        android:id="@+id/nav_health"
+        android:icon="@drawable/ic_health"
+        android:title="@string/tab_health" />
+    <item
+        android:id="@+id/nav_history"
+        android:icon="@drawable/ic_history"
+        android:title="@string/tab_history" />
+</menu>

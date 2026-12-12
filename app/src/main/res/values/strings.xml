@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Volt · Monitor de Bateria</string>
+
+    <string name="tab_discharge">Descarregando</string>
+    <string name="tab_charge">Carregando</string>
+    <string name="tab_health">Saúde</string>
+    <string name="tab_history">Histórico</string>
+
+    <string name="notif_starting">Monitor de bateria ativo</string>
+    <string name="notif_text">Medindo corrente, temperatura e carga</string>
+</resources>
