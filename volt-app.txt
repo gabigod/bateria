@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#070906" />
+<title>Volt · Monitor de Bateria</title>
+<!--
+  ============================================================================
+  Volt · Monitor de Bateria — VERSÃO WEB (protótipo da UI do app Android)
+  ============================================================================
+  COMO FUNCIONA ESTE ARQUIVO:
+  - Arquivo único, sem dependências externas (abre em qualquer navegador).
+  - Abas: Descarregando / Carregando / Saúde / Histórico (igual ao app).
+  - Dados: usa navigator.getBattery() (nível e carga REAIS quando o navegador
+    permite); corrente, tensão e temperatura são SIMULADAS (navegador não lê
+    esses sensores). A integracao de mAh é real (corrente x tempo, 2s).
+  - A "tela ligada" = aba do navegador visível (visibilitychange).
+  - Tudo é salvo em localStorage (sessões e histórico sobrevivem ao reload).
+
+  MAPEAMENTO COM O APP ANDROID (para quem for editar e depois portar):
+    - Aba "Descarregando"  <-> ui/DischargeFragment.kt + layout fragment_discharge.xml
+    - Aba "Carregando"     <-> ui/ChargeFragment.kt    + layout fragment_charge.xml
+    - Aba "Saúde"          <-> ui/HealthFragment.kt    + layout fragment_health.xml
+    - Aba "Histórico"      <-> ui/HistoryFragment.kt   + layout fragment_history.xml
+    - Medidor circular     <-> ui/GaugeView.kt
+    - Linhas label/barra   <-> ui/StatBarView.kt (stat_bar.xml)
+    - Tick de 2s + mAh     <-> service/MonitorService.kt
+    - Persistência         <-> data/BatteryDb.kt (aqui vira localStorage)
+    - Formatação pt-BR     <-> util/Fmt.kt
+
+  INSTRUÇÕES PARA A IA QUE VAI EDITAR:
+    - Pode mexer em layout, cores, textos e adicionar seções livres.
+    - Mantenha as 4 abas e o cálculo de mAh (tick) funcionando.
+    - Ao devolver, entregue este mesmo arquivo único atualizado.
+  ============================================================================
+-->
+<style>
+  /* ============================ TEMA / CORES ============================ */
+  :root{
+    --bg:#070906; --surface:#0F130D; --card:#171B14; --card-edge:#232A1E;
+    --lime:#C9F76B; --green:#7ED321; --orange:#FF9F0A; --yellow:#FFD640;
+    --red:#FF5252; --text:#E8F0E0; --text2:#9AA693; --track:#2A3324;
+    --nav-off:#6B7565;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{max-width:520px; margin:0 auto; min-height:100vh; padding-bottom:76px}
+
+  /* ============================ CABEÇALHO ============================ */
+  header{display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px 8px}
+  header h1{font-size:20px; font-weight:700; margin:0}
+  header .badge{font-size:12px; color:var(--bg); background:var(--lime);
+    padding:3px 10px; border-radius:999px; font-weight:700}
+
+  /* ============================ ABAS (conteúdo) ============================ */
+  .tab{display:none; padding:8px 16px 16px; animation:fade .18s ease}
+  .tab.active{display:block}
+  @keyframes fade{from{opacity:.3} to{opacity:1}}
+
+  /* ============================ MEDIDOR (gauge) ============================ */
+  .gauge-wrap{display:flex; flex-direction:column; align-items:center; margin-top:4px}
+  .gauge{position:relative; width:230px; height:230px}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge .pct{position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center}
+  .gauge .pct b{font-size:56px; font-weight:800; letter-spacing:-1px}
+  .gauge .pct span{font-size:13px; color:var(--text2); margin-top:2px}
+  .headline{font-size:18px; text-align:center; margin:10px 0 2px}
+  .headline b{color:var(--lime)}
+
+  /* ============================ ESTIMATVAS (3 colunas) ============================ */
+  .estimates{display:flex; margin-top:14px}
+  .est{flex:1; text-align:center}
+  .est .ico{width:26px; height:26px; margin:0 auto; color:var(--orange)}
+  .est .val{font-size:16px; font-weight:700; margin-top:6px}
+  .est .lbl{font-size:12px; color:var(--text2); margin-top:2px}
+
+  /* ============================ CARTÕES ============================ */
+  .card{background:var(--card); border:1px solid var(--card-edge);
+    border-radius:16px; padding:16px; margin-top:14px}
+  .card h2{font-size:16px; font-weight:700; margin:0 0 6px}
+
+  /* ============================ LINHA DE STATUS (StatBarView) ============================ */
+  .row{margin-top:14px}
+  .row .top{display:flex; justify-content:space-between; font-size:14px}
+  .row .top .l{color:var(--text2)}
+  .row .top .v{font-weight:700}
+  .row .bar{height:6px; border-radius:4px; background:var(--track); margin-top:6px;
+    overflow:hidden}
+  .row .bar i{display:block; height:100%; border-radius:4px; background:var(--lime);
+    width:0%; transition:width .4s}
+  .row.nobar .bar{display:none}
+
+  /* ============================ GRADE DE NÚMEROS (Uso da bateria) ============================ */
+  .grid2{display:flex; gap:14px; margin-top:12px}
+  .grid2 .col{flex:1; min-width:0}
+  .grid2 .k{font-size:13px; color:var(--text2)}
+  .grid2 .big{font-size:26px; font-weight:800; margin-top:2px}
+  .grid2 .mid{font-size:20px; font-weight:700; margin-top:2px}
+  .grid2 .s{font-size:13px; color:var(--text2); margin-top:2px}
+  .grid2 .s.orange{color:var(--orange)}
+
+  /* ============================ 3 COLUNAS (carregando) ============================ */
+  .stats3{display:flex; margin-top:16px; text-align:center}
+  .stats3 > div{flex:1}
+  .stats3 .k{font-size:12px; color:var(--text2)}
+  .stats3 .v{font-size:17px; font-weight:700; margin-top:4px}
+  .hint{color:var(--orange); font-size:13px; text-align:center; margin-top:8px}
+
+  /* ============================ HISTÓRICO ============================ */
+  #chart{width:100%; height:160px; margin-top:10px; display:block}
+  .today{font-size:14px; margin-top:14px}
+  .empty{color:var(--text2); text-align:center; font-size:14px; margin-top:24px; display:none}
+  .session{display:flex; gap:12px; align-items:center; padding:12px 4px;
+    border-bottom:1px solid #1D231A}
+  .session .si{width:30px; text-align:center; font-size:18px}
+  .session .sb{flex:1; min-width:0}
+  .session .r1{display:flex; justify-content:space-between; font-size:15px}
+  .session .r1 b{font-weight:700}
+  .session .r1 span{color:var(--text2); font-size:13px}
+  .session .r2{font-size:13px; color:var(--text2); margin-top:3px}
+  .session .r3{font-size:12px; color:var(--text2); margin-top:2px}
+
+  /* ============================ NAVEGAÇÃO INFERIOR ============================ */
+  nav{position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:520px; background:var(--surface);
+    display:flex; border-top:1px solid #1D231A; z-index:10}
+  nav button{flex:1; background:none; border:0; color:var(--nav-off);
+    padding:10px 2px 12px; font-size:12px; cursor:pointer; display:flex;
+    flex-direction:column; align-items:center; gap:4px}
+  nav button svg{width:24px; height:24px}
+  nav button.on{color:var(--lime)}
+
+  .link{color:var(--lime); text-decoration:underline; cursor:pointer}
+</style>
+</head>
+<body>
+
+<!-- ============================ CABEÇALHO ============================ -->
+<header>
+  <h1>⚡ Volt · Monitor de Bateria</h1>
+  <span class="badge" id="liveBadge">ao vivo</span>
+</header>
+
+<!-- ======================================================================
+     ABA 1 — DESCARREGANDO  (↔ DischargeFragment.kt)
+     ====================================================================== -->
+<section class="tab active" id="tab-discharge">
+  <div class="gauge-wrap">
+    <div class="gauge">
+      <svg width="230" height="230">
+        <circle cx="115" cy="115" r="103" fill="none" stroke="var(--track)" stroke-width="13" stroke-linecap="round"/>
+        <circle id="gArc" cx="115" cy="115" r="103" fill="none" stroke="var(--green)"
+          stroke-width="13" stroke-linecap="round"
+          stroke-dasharray="647" stroke-dashoffset="647"/>
+      </svg>
+      <div class="pct"><b id="gPct">--%</b><span id="gSub">lendo bateria…</span></div>
+    </div>
+    <div class="headline">A bateria em <b id="hlLevel">--%</b> dura</div>
+  </div>
+
+  <!-- 3 estimativas: combinado / com tela / repouso -->
+  <div class="estimates">
+    <div class="est">
+      <div class="ico">◑</div>
+      <div class="val" id="estCombined">—</div>
+      <div class="lbl">Combinado</div>
+    </div>
+    <div class="est">
+      <div class="ico">▯</div>
+      <div class="val" id="estScreen">—</div>
+      <div class="lbl">Na tela</div>
+    </div>
+    <div class="est">
+      <div class="ico">☾</div>
+      <div class="val" id="estIdle">—</div>
+      <div class="lbl">Repouso</div>
+    </div>
+  </div>
+
+  <!-- Status de descarga (linhas StatBarView) -->
+  <div class="card">
+    <h2>Status de descarga</h2>
+    <div class="row">
+      <div class="top"><span class="l">Corrente da bateria</span><span class="v" id="sCurrent">—</span></div>
+      <div class="bar"><i id="bCurrent" style="background:var(--yellow)"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Uso médio da bateria</span><span class="v" id="sRate">—</span></div>
+      <div class="bar"><i id="bRate"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Temperatura</span><span class="v" id="sTemp">—</span></div>
+      <div class="bar"><i id="bTemp"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Tensão</span><span class="v" id="sVolt">—</span></div>
+      <div class="bar"><i id="bVolt"></i></div>
+    </div>
+  </div>
+
+  <!-- Uso da bateria (totais da sessão) -->
+  <div class="card">
+    <h2>Uso da bateria</h2>
+    <div class="grid2">
+      <div class="col">
+        <div class="k">Total</div>
+        <div class="big" id="uTotalPct">0%</div>
+        <div class="s orange" id="uTotalDetail">0 mAh</div>
+      </div>
+      <div class="col">
+        <div class="k">Na tela</div>
+        <div class="mid" id="uScreenMah">0 mAh</div>
+        <div class="s" id="uScreenTime">0min na tela</div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="col">
+        <div class="k">Em sono profundo</div>
+        <div class="mid" id="uSleepTime">0min</div>
+        <div class="s" id="uSleepShare">0% do tempo com a tela desligada</div>
+      </div>
+      <div class="col">
+        <div class="k">Energia gasta</div>
+        <div class="mid" id="uEnergy" style="font-size:15px">0,00 Wh</div>
+        <div class="s" id="uAvg">média 0 mA</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     ABA 2 — CARREGANDO  (↔ ChargeFragment.kt)
+     ====================================================================== -->
+<section class="tab" id="tab-charge">
+  <div class="gauge-wrap">
+    <div class="gauge">
+      <svg width="230" height="230">
+        <circle cx="115" cy="115" r="103" fill="none" stroke="var(--track)" stroke-width="13" stroke-linecap="round"/>
+        <circle id="gArc2" cx="115" cy="115" r="103" fill="none" stroke="var(--green)"
+          stroke-width="13" stroke-linecap="round"
+          stroke-dasharray="647" stroke-dashoffset="647"/>
+      </svg>
+      <div class="pct"><b id="gPct2">--%</b><span id="gSub2">—</span></div>
+    </div>
+    <div class="headline" id="cStatus" style="font-weight:700">—</div>
+    <div style="text-align:center; color:var(--text2); font-size:14px" id="cSpeed">—</div>
+    <div class="hint" id="cHint" style="display:none">Conecte o carregador para acompanhar a carga</div>
+  </div>
+
+  <div class="stats3">
+    <div><div class="k">Tempo até 100%</div><div class="v" id="cTimeFull">—</div></div>
+    <div><div class="k">Nesta sessão</div><div class="v" id="cAdded">—</div></div>
+    <div><div class="k">Duração</div><div class="v" id="cDur">—</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Status de carga</h2>
+    <div class="row">
+      <div class="top"><span class="l">Corrente de carga</span><span class="v" id="cCurrent">—</span></div>
+      <div class="bar"><i id="bCCurrent"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Temperatura</span><span class="v" id="cTemp">—</span></div>
+      <div class="bar"><i id="bCTemp"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Tensão</span><span class="v" id="cVolt">—</span></div>
+      <div class="bar"><i id="bCVolt"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Nesta sessão</span><span class="v" id="cSess">—</span></div>
+      <div class="bar"><i id="bCSess"></i></div>
+    </div>
+  </div>
+
+  <div class="card" id="lastChargeCard" style="display:none">
+    <h2 id="lcTitle">Última carga</h2>
+    <div style="color:var(--text2); font-size:14px; margin-top:6px" id="lcDetail">—</div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     ABA 3 — SAÚDE  (↔ HealthFragment.kt)
+     ====================================================================== -->
+<section class="tab" id="tab-health">
+  <div class="card">
+    <h2>Saúde da bateria</h2>
+    <div class="row nobar"><div class="top"><span class="l">Status da saúde</span><span class="v" id="hStatus">—</span></div></div>
+    <div class="row">
+      <div class="top"><span class="l">Saúde da bateria</span><span class="v" id="hPct">—</span></div>
+      <div class="bar"><i id="bHealth"></i></div>
+    </div>
+    <div class="row nobar"><div class="top"><span class="l">Capacidade cheia estimada</span><span class="v" id="hFull">—</span></div></div>
+    <div class="row nobar" id="hDesignRow" style="cursor:pointer">
+      <div class="top"><span class="l">Capacidade de projeto <small>(toque p/ editar)</small></span><span class="v" id="hDesign">definir</span></div>
+    </div>
+    <div class="row nobar"><div class="top"><span class="l">Ciclos de carga</span><span class="v" id="hCycles">não suportado</span></div></div>
+    <div class="row nobar"><div class="top"><span class="l">Contador de carga</span><span class="v" id="hCounter">—</span></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Sensores</h2>
+    <div class="row">
+      <div class="top"><span class="l">Tensão</span><span class="v" id="hVolt">—</span></div>
+      <div class="bar"><i id="bHVolt"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Temperatura</span><span class="v" id="hTemp">—</span></div>
+      <div class="bar"><i id="bHTemp"></i></div>
+    </div>
+    <div class="row">
+      <div class="top"><span class="l">Corrente agora</span><span class="v" id="hCurrent">—</span></div>
+      <div class="bar"><i id="bHCurrent" style="background:var(--yellow)"></i></div>
+    </div>
+  </div>
+
+  <p style="color:var(--text2); font-size:13px; margin-top:14px" id="hNote">
+    A capacidade cheia é estimada a partir do contador de carga e refinada a cada carga.
+  </p>
+</section>
+
+<!-- ======================================================================
+     ABA 4 — HISTÓRICO  (↔ HistoryFragment.kt)
+     ====================================================================== -->
+<section class="tab" id="tab-history">
+  <div class="card">
+    <h2>Nível nas últimas 24h</h2>
+    <canvas id="chart" width="480" height="160"></canvas>
+  </div>
+  <div class="today" id="todayTotals">Hoje: 0 mAh descarregados · 0 mAh carregados</div>
+  <div class="empty" id="emptyState">
+    Nenhuma sessão registrada ainda.<br/>Deixe esta página aberta alguns minutos para começar a medir.
+  </div>
+  <div id="sessionList"></div>
+</section>
+
+<!-- ============================ NAVEGAÇÃO INFERIOR ============================ -->
+<nav>
+  <button class="on" data-tab="discharge" onclick="show('discharge',this)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM9 6h6v14H9zm2.25 2.5h1.5V12h1.75L12 16l-2.5-4h1.75z"/></svg>
+    Descarregando
+  </button>
+  <button data-tab="charge" onclick="show('charge',this)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+    Carregando
+  </button>
+  <button data-tab="health" onclick="show('health',this)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+    Saúde
+  </button>
+  <button data-tab="history" onclick="show('history',this)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+    Histórico
+  </button>
+</nav>
+
+<script>
+/* ============================================================================
+   ESTADO + PERSISTÊNCIA  (↔ data/BatteryDb.kt + data/AppPrefs.kt)
+   ============================================================================ */
+const LS = 'volt_state_v1';
+let S = load() || {
+  designMah: 0,            // capacidade de projeto (mAh, 0 = não definida)
+  fullMah: 0,              // capacidade cheia aprendida (mAh)
+  session: null,           // sessão aberta (carga/descarga)
+  sessions: [],            // sessões fechadas (histórico)
+  samples: [],             // amostras {t, level, on} p/ gráfico 24h
+  lastCharge: null         // resumo da última carga
+};
+
+function load(){ try { return JSON.parse(localStorage.getItem(LS)); } catch(e){ return null; } }
+function save(){ try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e){} }
+
+/* ============================================================================
+   LEITURA DA BATERIA
+   - real:  navigator.getBattery() -> level, charging (Chrome/Edge)
+   - simulado: quando o navegador não expõe, gera nível/carga plausíveis
+   - corrente/tensão/temperature: SEMPRE simulados (sem sensor no browser)
+   ============================================================================ */
+let bat = { level: 57, charging: false };
+let hasRealBattery = false;
+
+async function initBattery(){
+  if (navigator.getBattery) {
+    try {
+      const b = await navigator.getBattery();
+      hasRealBattery = true;
+      const sync = () => { bat.level = b.level * 100; bat.charging = b.charging; };
+      sync();
+      b.addEventListener('levelchange', sync);
+      b.addEventListener('chargingchange', sync);
+    } catch(e){ /* cai na simulação */ }
+  }
+}
+
+/* Simulador de sensores que o navegador não tem */
+function sensors(){
+  const now = Date.now();
+  if (bat.charging) {
+    const ma = 1150 + Math.sin(now/9000)*180 + (Math.random()*80-40);
+    return { ma, mv: 4150 + Math.sin(now/15000)*90, temp: 33 + Math.sin(now/20000)*2 };
+  }
+  const ma = -(480 + Math.sin(now/7000)*140 + (Math.random()*90-45));
+  return { ma, mv: 3940 + Math.sin(now/12000)*70, temp: 34 + Math.sin(now/18000)*2.5 };
+}
+
+/* Nível quando não há bateria real: desce/carrega devagar p/ demonstração */
+function simulateLevel(dtSec){
+  if (hasRealBattery) return;
+  if (bat.charging) bat.level = Math.min(100, bat.level + dtSec/90);   // ~2h p/ 100%
+  else              bat.level = Math.max(1,  bat.level - dtSec/150);   // ~4h de 100->0
+}
+
+/* ============================================================================
+   FORMATAÇÃO pt-BR  (↔ util/Fmt.kt)
+   ============================================================================ */
+const F = {
+  ma:  v => (v>=0?'+':'') + Math.round(v).toLocaleString('pt-BR') + ' mA',
+  w:   v => (v>=0?'+':'') + v.toFixed(1).replace('.',',') + ' W',
+  mah: v => Math.round(v).toLocaleString('pt-BR') + ' mAh',
+  wh:  v => v.toFixed(2).replace('.',',') + ' Wh',
+  temp:v => v.toFixed(1).replace('.',',') + ' °C',
+  mv:  v => Math.round(v).toLocaleString('pt-BR') + ' mV',
+  rate:v => v.toFixed(1).replace('.',',') + '%/h',
+  pct: v => Math.round(v) + '%',
+  dur(ms){
+    const s = Math.max(0, Math.floor(ms/1000));
+    if (s < 60) return s + 's';
+    if (s < 3600) return Math.floor(s/60) + 'min';
+    if (s < 48*3600){ const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return m? h+'h '+m+'min' : h+'h'; }
+    const d=Math.floor(s/86400), h=Math.floor((s%86400)/3600); return h? d+'d '+h+'h' : d+'d';
+  },
+  hours(h){
+    if (!isFinite(h) || h <= 0 || h > 24*365) return '—';
+    return F.dur(h*3600_000);
+  },
+  dt(ts){
+    const d = new Date(ts);
+    const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    return `${d.getDate()} ${meses[d.getMonth()]}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  }
+};
+
+/* ============================================================================
+   SESSÃO + INTEGRAÇÃO DE mAh  (↔ service/MonitorService.kt)
+   - tick a cada 2s: mAh += |corrente| * dtHoras
+   - tela ligada = aba visível (visibilitychange)
+   - taxa %/h: queda de nível atribuída a tela ligada/desligada
+   ============================================================================ */
+let lastTick = Date.now();
+let lastLevel = bat.level;
+let lastSample = 0;
+let lastDbg = 0;
+
+function ensureSession(){
+  const type = bat.charging ? 'charge' : 'discharge';
+  if (S.session && S.session.type === type) return;
+  if (S.session) closeSession();
+  S.session = {
+    type, startTs: Date.now(), startLevel: Math.round(bat.level),
+    mah: 0, energyWh: 0, onS: 0, offS: 0, onMah: 0, offMah: 0,
+    maxTemp: 0, curSum: 0, curN: 0, onDrop: 0, offDrop: 0
+  };
+  save();
+}
+
+function screenOn(){ return document.visibilityState === 'visible'; }
+
+function closeSession(){
+  const s = S.session; if (!s) return;
+  const row = { ...s, endTs: Date.now(), endLevel: Math.round(bat.level) };
+  if (s.type === 'charge') S.lastCharge = row;
+  S.sessions.unshift(row);
+  if (S.sessions.length > 80) S.sessions.length = 80;
+  S.session = null;
+  save();
+}
+
+function tick(){
+  const now = Date.now();
+  const dtMs = Math.min(now - lastTick, 6*3600_000);
+  lastTick = now;
+  const dtH = dtMs/3600_000;
+  const sen = sensors();
+
+  simulateLevel(dtMs/1000);
+  ensureSession();
+  const s = S.session;
+  const on = screenOn();
+
+  // integração de mAh (corrente x tempo)
+  const mag = Math.abs(sen.ma);
+  const tickMah = mag * dtH;
+  s.mah += tickMah;
+  s.energyWh += (sen.mv/1000) * tickMah / 1000;
+  if (on){ s.onS += dtMs/1000; if (s.type==='discharge') s.onMah += tickMah; }
+  else   { s.offS += dtMs/1000; if (s.type==='discharge') s.offMah += tickMah; }
+  s.curSum += mag * dtH; s.curN += dtH;
+  if (sen.temp > s.maxTemp) s.maxTemp = sen.temp;
+
+  // atribui queda de nível à taxa da tela atual
+  const lvl = Math.round(bat.level);
+  if (s.type==='discharge' && lvl < lastLevel){
+    const drop = lastLevel - lvl;
+    if (on) s.onDrop += drop; else s.offDrop += drop;
+  }
+  lastLevel = lvl;
+
+  // capacidade cheia aprendida (como no Android: counter / nível)
+  if (!hasRealBattery && lvl >= 3 && lvl <= 97){
+    const cand = 4200 * 100 / lvl;               // "fuel gauge" simulado ~4200 mAh
+    S.fullMah = S.fullMah ? S.fullMah*0.98 + cand*0.02 : cand;
+  } else if (bat.charging && lvl >= 100 && !S.fullMah){
+    S.fullMah = 4200;
+  }
+
+  // amostra p/ gráfico (60s)
+  if (now - lastSample > 60_000){
+    lastSample = now;
+    S.samples.push({ t: now, level: lvl, on });
+    S.samples = S.samples.filter(x => x.t > now - 25*3600_000);
+    save();
+  }
+  if (now - lastDbg > 15_000){ lastDbg = now; save(); }
+
+  render(sen);
+}
+
+/* Taxas %/h (combinado / tela / repouso) — ↔ Rates no Snapshot */
+function rates(s){
+  const f = sec => (sec >= 120) ? sec/3600 : -1;
+  const onH = f(s.onS), offH = f(s.offS);
+  const onR  = onH  > 0 ? s.onDrop/onH   : -1;
+  const offR = offH > 0 ? s.offDrop/offH : -1;
+  const tot  = s.onS + s.offS;
+  const share = tot > 0 ? s.onS/tot : 0.5;
+  let comb = -1;
+  if (onR >= 0 && offR >= 0) comb = onR*share + offR*(1-share);
+  else if (onR >= 0 && share > .85) comb = onR;
+  else if (offR >= 0 && share < .15) comb = offR;
+  const ok = r => (r > 0 && r <= 100) ? r : -1;
+  return { on: ok(onR), off: ok(offR), comb: ok(comb), share };
+}
+
+function hoursLeft(rate, s){
+  if (rate <= 0) return -1;
+  const remPct = 100 - bat.level;
+  if (S.fullMah > 0 && s.type === 'discharge'){
+    const mahH = S.fullMah * rate / 100;
+    if (mahH > 1) return (S.fullMah * remPct/100) / mahH;
+  }
+  return remPct / rate;
+}
+
+/* ============================================================================
+   RENDERIZAÇÃO DA UI  (↔ fragments)
+   ============================================================================ */
+const $ = id => document.getElementById(id);
+const CIRC = 647; // 2πr com r=103
+
+function setGauge(arcId, pctId, level, charging){
+  const off = CIRC * (1 - Math.min(1, Math.max(0, level/100)));
+  $(arcId).style.strokeDashoffset = off;
+  $(arcId).setAttribute('stroke', level <= 15 && !charging ? 'var(--orange)' : 'var(--green)');
+  $(pctId).textContent = F.pct(level);
+}
+
+function bar(id, frac, color){
+  const el = $(id); if (!el) return;
+  el.style.width = Math.round(Math.min(1, Math.max(0, frac))*100) + '%';
+  if (color) el.style.background = color;
+}
+
+function render(sen){
+  const lvl = Math.round(bat.level);
+  const s = S.session;
+  const r = rates(s);
+  const charging = bat.charging;
+  const now = Date.now();
+
+  /* ---------- Descarregando ---------- */
+  setGauge('gArc','gPct', lvl, charging);
+  $('gSub').textContent = charging ? 'carregando…' : 'descarregando…';
+  $('hlLevel').textContent = F.pct(lvl);
+  $('estCombined').textContent = F.hours(hoursLeft(r.comb, s));
+  $('estScreen').textContent   = F.hours(hoursLeft(r.on, s));
+  $('estIdle').textContent     = F.hours(hoursLeft(r.off, s));
+
+  const powerW = (sen.mv/1000) * sen.ma / 1000;
+  $('sCurrent').textContent = `${F.w(powerW)} / ${F.ma(sen.ma)}`;
+  bar('bCurrent', Math.abs(sen.ma)/3000, 'var(--yellow)');
+  $('sRate').textContent = r.comb >= 0 ? F.rate(-r.comb) : '—';
+  bar('bRate', r.comb >= 0 ? r.comb/10 : 0);
+  $('sTemp').textContent = F.temp(sen.temp);
+  bar('bTemp', (sen.temp-15)/30);
+  $('sVolt').textContent = F.mv(sen.mv);
+  bar('bVolt', (sen.mv-3300)/1100);
+
+  const drop = Math.max(0, s.startLevel - lvl);
+  $('uTotalPct').textContent = drop + '%';
+  $('uTotalDetail').textContent = `${F.mah(s.mah)} em ${F.dur(now - s.startTs)}`;
+  $('uScreenMah').textContent = F.mah(s.onMah);
+  $('uScreenTime').textContent = `${F.dur(s.onS*1000)} na tela`;
+  $('uSleepTime').textContent = F.dur(s.offS*1000);
+  const totS = s.onS + s.offS;
+  $('uSleepShare').textContent = `${totS? Math.round(s.offS*100/totS):0}% do tempo com a tela desligada`;
+  $('uEnergy').textContent = F.wh(s.energyWh);
+  $('uAvg').textContent = 'média ' + F.ma(s.curN>0 ? s.curSum/s.curN : 0);
+
+  /* ---------- Carregando ---------- */
+  setGauge('gArc2','gPct2', lvl, charging);
+  $('gSub2').textContent = charging ? 'carregando' : 'desconectado';
+  $('cStatus').textContent = lvl>=100 && charging ? 'Bateria carregada' : charging ? 'Carregando' : 'Desconectado';
+  $('cSpeed').textContent = charging ? `${F.ma(sen.ma)} · ${F.w(powerW)}` : '—';
+  $('cHint').style.display = charging ? 'none' : 'block';
+
+  let tFull = '—';
+  if (charging && lvl < 100 && S.fullMah > 0 && sen.ma > 10)
+    tFull = F.hours((S.fullMah * (100-lvl)/100) / sen.ma);
+  else if (lvl >= 100) tFull = 'concluído';
+  $('cTimeFull').textContent = tFull;
+
+  const isCh = s.type === 'charge' && charging;
+  $('cAdded').textContent = isCh ? F.mah(s.mah) : '—';
+  $('cDur').textContent   = isCh ? F.dur(now - s.startTs) : '—';
+  $('cCurrent').textContent = charging ? F.ma(sen.ma) : 'desconectado';
+  bar('bCCurrent', charging ? Math.abs(sen.ma)/3000 : 0, 'var(--green)');
+  $('cTemp').textContent = F.temp(sen.temp);  bar('bCTemp', (sen.temp-15)/30);
+  $('cVolt').textContent = F.mv(sen.mv);      bar('bCVolt', (sen.mv-3300)/1100);
+  $('cSess').textContent = isCh ? `${F.mah(s.mah)} · ${F.dur(now - s.startTs)}` : '—';
+  bar('bCSess', isCh && S.fullMah>0 ? s.mah/S.fullMah : 0, 'var(--green)');
+
+  const lc = S.lastCharge;
+  $('lastChargeCard').style.display = lc ? 'block' : 'none';
+  if (lc) $('lcDetail').textContent =
+    `${F.dt(lc.startTs)} · ${F.mah(lc.mah)} · ${F.dur(lc.endTs-lc.startTs)} · ${lc.startLevel}% → ${lc.endLevel}%`;
+
+  /* ---------- Saúde ---------- */
+  $('hStatus').textContent = sen.temp > 41 ? 'Aquecendo' : 'Bom';
+  const design = S.designMah;
+  const full = S.fullMah;
+  if (full > 0 && design > 0){
+    const hp = full/design*100;
+    $('hPct').textContent = Math.round(hp) + '%';
+    bar('bHealth', hp/100, hp>=85?'var(--green)':hp>=70?'var(--yellow)':'var(--red)');
+  } else {
+    $('hPct').textContent = design > 0 ? '—' : 'defina a capacidade de projeto';
+    bar('bHealth', 0);
+  }
+  $('hFull').textContent = full > 0 ? F.mah(full) : '—';
+  $('hDesign').textContent = design > 0 ? F.mah(design) : 'toque para definir';
+  $('hCycles').textContent = hasRealBattery ? 'não suportado' : 'não suportado';
+  $('hCounter').textContent = full > 0 ? F.mah(full * lvl/100) : '—';
+  $('hVolt').textContent = F.mv(sen.mv);   bar('bHVolt', (sen.mv-3300)/1100);
+  $('hTemp').textContent = F.temp(sen.temp); bar('bHTemp', (sen.temp-15)/30);
+  $('hCurrent').textContent = F.ma(sen.ma);  bar('bHCurrent', Math.abs(sen.ma)/3000, 'var(--yellow)');
+  $('hNote').textContent = hasRealBattery
+    ? 'Nível e carga REAIS do aparelho; corrente/tensão/temperatura simuladas (o navegador não expõe esses sensores).'
+    : 'Seu navegador não expõe a bateria — nível, carga e sensores são simulados para demonstração.';
+
+  /* ---------- Histórico ---------- */
+  renderHistory();
+}
+
+function renderHistory(){
+  // totais de hoje
+  const midnight = new Date(); midnight.setHours(0,0,0,0);
+  let dMah = 0, cMah = 0;
+  for (const x of S.sessions) if (x.endTs >= midnight){
+    if (x.type === 'charge') cMah += x.mah; else dMah += x.mah;
+  }
+  if (S.session){
+    if (S.session.type === 'charge') cMah += S.session.mah; else dMah += S.session.mah;
+  }
+  $('todayTotals').textContent = `Hoje: ${F.mah(dMah)} descarregados · ${F.mah(cMah)} carregados`;
+
+  // lista de sessões
+  const list = S.sessions.slice(0, 40);
+  $('emptyState').style.display = list.length ? 'none' : 'block';
+  $('sessionList').innerHTML = list.map(x => {
+    const ch = x.type === 'charge';
+    const share = (x.onS + x.offS) > 0 ? Math.round(x.onS*100/(x.onS+x.offS)) : 0;
+    const extra = ch ? '' : ` · ${share}% na tela`;
+    return `<div class="session">
+      <div class="si" style="color:${ch?'var(--green)':'var(--orange)'}">${ch?'⚡':'▼'}</div>
+      <div class="sb">
+        <div class="r1"><b>${ch?'Carga':'Descarga'}</b><span>${F.dt(x.startTs)}</span></div>
+        <div class="r2">${F.dur(x.endTs-x.startTs)} · ${F.mah(x.mah)} · ${x.startLevel}% → ${x.endLevel}%${extra}</div>
+        <div class="r3">${F.wh(x.energyWh)}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  drawChart();
+}
+
+/* Gráfico 24h (canvas) — ↔ HistoryChartView.kt */
+function drawChart(){
+  const c = $('chart'), ctx = c.getContext('2d');
+  const W = c.width, H = c.height, pad = 8;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle = '#262C22'; ctx.fillStyle = '#788470'; ctx.font = '10px sans-serif';
+  for (const g of [0,50,100]){
+    const y = pad + (H-2*pad) * (1 - g/100);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    ctx.fillText(g + '%', 2, y-2);
+  }
+  const now = Date.now(), from = now - 24*3600_000;
+  const pts = S.samples.filter(x => x.t >= from);
+  if (pts.length < 2){
+    ctx.fillStyle = '#9AA693';
+    ctx.fillText('Sem dados nas últimas 24h', W/2-60, H/2);
+    return;
+  }
+  const X = t => (Math.min(1, Math.max(0, (t-from)/(now-from)))) * W;
+  const Y = l => pad + (H-2*pad) * (1 - Math.min(100, Math.max(0, l))/100);
+  // área
+  ctx.beginPath(); ctx.moveTo(X(pts[0].t), H-pad);
+  pts.forEach(p => ctx.lineTo(X(p.t), Y(p.level)));
+  ctx.lineTo(X(pts[pts.length-1].t), H-pad); ctx.closePath();
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(201,247,107,.45)'); grad.addColorStop(1,'rgba(201,247,107,0)');
+  ctx.fillStyle = grad; ctx.fill();
+  // linha
+  ctx.beginPath(); pts.forEach((p,i) => i ? ctx.lineTo(X(p.t), Y(p.level)) : ctx.moveTo(X(p.t), Y(p.level)));
+  ctx.strokeStyle = '#C9F76B'; ctx.lineWidth = 2.5; ctx.stroke();
+}
+
+/* ============================================================================
+   NAVEGAÇÃO / INTERAÇÕES  (↔ MainActivity.kt)
+   ============================================================================ */
+function show(name, btn){
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  $('tab-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (name === 'history') renderHistory();
+}
+
+/* editar capacidade de projeto (↔ dialog no HealthFragment.kt) */
+$('hDesignRow').addEventListener('click', () => {
+  const v = prompt('Capacidade de projeto da bateria (mAh)\nEx.: 5000', S.designMah || '');
+  const n = parseInt(v, 10);
+  if (!isNaN(n)){ S.designMah = Math.min(30000, Math.max(0, n)); save(); render(sensors()); }
+});
+
+/* badge "ao vivo" pisca a cada tick */
+setInterval(() => {
+  const b = $('liveBadge');
+  b.style.opacity = b.style.opacity === '0.4' ? '1' : '0.4';
+}, 1000);
+
+/* ============================================================================
+   INICIALIZAÇÃO  (↔ MonitorService.start + MainActivity.onCreate)
+   ============================================================================ */
+(async function start(){
+  await initBattery();
+  lastLevel = Math.round(bat.level);
+  ensureSession();
+  render(sensors());
+  setInterval(tick, 2000);          // mesmo intervalo do app Android (2s)
+  document.addEventListener('visibilitychange', () => { lastTick = Date.now(); });
+})();
+</script>
+</body>
+</html>
