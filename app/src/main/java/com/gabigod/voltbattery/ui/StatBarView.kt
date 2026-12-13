@@ -70,23 +70,23 @@ class StatBarView @JvmOverloads constructor(
         binding.statBar.visibility = View.VISIBLE
         binding.statBar.progress = (fraction.coerceIn(0f, 1f) * MAX).toInt()
 
-        val track = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(4f)
-            setGradientOrientation(GradientDrawable.Orientation.LEFT_RIGHT)
-            setColors(
-                intArrayOf(
-                    Color.argb(60, 126, 211, 33),
-                    Color.argb(60, 255, 197, 104),
-                    Color.argb(60, 255, 82, 82)
-                )
+        val track = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.argb(60, 126, 211, 33),
+                Color.argb(60, 255, 197, 104),
+                Color.argb(60, 255, 82, 82)
             )
-        }
-        val fill = GradientDrawable().apply {
+        ).apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(4f)
-            setGradientOrientation(GradientDrawable.Orientation.LEFT_RIGHT)
-            setColors(intArrayOf(color, darken(color)))
+        }
+        val fill = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(color, darken(color))
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(4f)
         }
         binding.statBar.progressDrawable = LayerDrawable(arrayOf(track, fill)).apply {
             setId(0, android.R.id.background)
