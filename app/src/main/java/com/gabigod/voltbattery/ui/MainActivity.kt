@@ -8,8 +8,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.gabigod.voltbattery.R
+import com.gabigod.voltbattery.data.BatteryLive
 import com.gabigod.voltbattery.databinding.ActivityMainBinding
 import com.gabigod.voltbattery.service.MonitorService
+import com.gabigod.voltbattery.util.Fmt
 
 class MainActivity : AppCompatActivity() {
 
@@ -18,10 +20,20 @@ class MainActivity : AppCompatActivity() {
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* no-op */ }
 
+    private val liveListener: (com.gabigod.voltbattery.data.Snapshot) -> Unit = { snap ->
+        try {
+            binding.hdrLevel.text = Fmt.pct(snap.level)
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        binding.hdrLevel.text = Fmt.pct(BatteryLive.snap.level)
+        BatteryLive.addListener(liveListener)
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
@@ -48,6 +60,11 @@ class MainActivity : AppCompatActivity() {
 
         maybeRequestNotificationPermission()
         MonitorService.start(this)
+    }
+
+    override fun onDestroy() {
+        BatteryLive.removeListener(liveListener)
+        super.onDestroy()
     }
 
     private fun newTabFragment(tag: String) = when (tag) {

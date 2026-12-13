@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- paleta do design Volt (AMOLED) -->
     <color name="bg">#000000</color>
     <color name="surface">#000000</color>
-    <color name="card">#171B14</color>
-    <color name="card_edge">#232A1E</color>
+    <color name="card">#11140F</color>
+    <color name="card_edge">#272E23</color>
+    <color name="card_edge_soft">#1C2219</color>
+    <color name="hero_base">#131710</color>
+    <color name="panel">#161A13</color>
     <color name="lime">#C9F76B</color>
+    <color name="volt_dim">#93B54B</color>
     <color name="green">#7ED321</color>
+    <color name="mint">#79DFB1</color>
+    <color name="amber">#FFC568</color>
     <color name="orange">#FF9F0A</color>
     <color name="yellow">#FFD640</color>
     <color name="red">#FF5252</color>
-    <color name="text">#E8F0E0</color>
-    <color name="text_secondary">#9AA693</color>
-    <color name="bar_track">#2A3324</color>
-    <color name="nav_unchecked">#6B7565</color>
+    <color name="coral">#FF9472</color>
+    <color name="lilac">#BDA9FF</color>
+    <color name="text">#F1F5EA</color>
+    <color name="text_secondary">#98A291</color>
+    <color name="text_dim">#6C756B</color>
+    <color name="bar_track">#242B20</color>
+    <color name="ring_track">#293023</color>
+    <color name="nav_unchecked">#8B9684</color>
+    <color name="nav_indicator">#1E2A12</color>
     <color name="ic_launcher_background">#C9F76B</color>
 </resources>

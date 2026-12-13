@@ -227,6 +227,7 @@ class MonitorService : Service() {
             counterMah = counterMah, screenOn = screenOn,
             cycleCount = if (cycles >= 0) cycles else -1, health = health
         )
+        BatteryLive.pushCurrent(now, currentMa)
         BatteryLive.publish(snapshot)
 
         if (now - lastNotifyTs >= NOTIFY_INTERVAL_MS) {

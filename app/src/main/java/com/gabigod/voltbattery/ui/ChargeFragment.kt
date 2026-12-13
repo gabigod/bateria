@@ -13,8 +13,9 @@ import com.gabigod.voltbattery.data.SessionStats
 import com.gabigod.voltbattery.data.Snapshot
 import com.gabigod.voltbattery.databinding.FragmentChargeBinding
 import com.gabigod.voltbattery.util.Fmt
+import kotlin.math.abs
 
-/** "Carregando" tab: charge speed, time to full and last-charge summary. */
+/** "Carregar" tab: ring âmbar, tempo até 100%, resumo da sessão e curva de carga. */
 class ChargeFragment : Fragment() {
 
     private var _binding: FragmentChargeBinding? = null
@@ -54,12 +55,16 @@ class ChargeFragment : Fragment() {
         val b = _binding ?: return
         val charging = s.isCharging
 
-        b.gauge.setProgress(s.level / 100f, if (charging) Color.rgb(126, 211, 33) else Color.rgb(90, 100, 84))
+        b.gauge.setProgress(s.level / 100f)
+        b.gauge.setGradient(Color.rgb(255, 225, 154), Color.rgb(201, 247, 107)) // #FFE19A → #C9F76B
+        b.gauge.setLabel(if (charging) Fmt.ma(s.currentMa) else null)
 
-        b.statusTitle.text = when {
-            s.level >= 100 && charging -> "Bateria carregada"
-            charging -> "Carregando"
-            else -> "Desconectado"
+        if (charging) {
+            b.statusTitle.text = "●  CARREGADOR CONECTADO"
+            b.statusTitle.setTextColor(Color.rgb(201, 247, 107))
+        } else {
+            b.statusTitle.text = "DESCONECTADO"
+            b.statusTitle.setTextColor(Color.rgb(152, 162, 145))
         }
 
         val sess = s.session
@@ -80,14 +85,21 @@ class ChargeFragment : Fragment() {
         }
 
         b.addedMah.text = if (isChargeSession) Fmt.mah(sess.mah) else "—"
-        b.speedValue.text = if (charging) "${Fmt.ma(s.currentMa)} · ${Fmt.w((s.voltageMv / 1000f) * s.currentMa / 1000f)}" else "—"
-        b.chargeTime.text = if (isChargeSession) Fmt.duration(System.currentTimeMillis() - sess.startTs) else "—"
+        b.speedValue.text =
+            if (charging) "${Fmt.ma(s.currentMa)} · ${Fmt.w((s.voltageMv / 1000f) * s.currentMa / 1000f)}"
+            else "—"
+        b.chargeTime.text =
+            if (isChargeSession) Fmt.duration(System.currentTimeMillis() - sess.startTs) else "—"
+
+        // Curva de carregamento (últimos 30 min de corrente)
+        b.chargeCurve.setData(BatteryLive.currentWindow(30 * 60_000L).map { abs(it) },
+            Color.rgb(255, 197, 104))
 
         b.rowCurrent.setStat(
             "Corrente de carga",
             if (charging) Fmt.ma(s.currentMa) else "desconectado",
-            if (charging) kotlin.math.abs(s.currentMa) / 3000f else null,
-            Color.rgb(126, 211, 33)
+            if (charging) abs(s.currentMa) / 3000f else null,
+            Color.rgb(201, 247, 107)
         )
         b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f)
         b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f)

@@ -21,7 +21,7 @@ class HistoryChartView @JvmOverloads constructor(
     private var samples: List<LevelSample> = emptyList()
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(38, 44, 34)
+        color = Color.rgb(24, 29, 21) // #181D15 (grade do design)
         strokeWidth = 1f
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -36,7 +36,7 @@ class HistoryChartView @JvmOverloads constructor(
         color = Color.rgb(201, 247, 107)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(120, 132, 112)
+        color = Color.rgb(108, 117, 107) // #6C756B
         textSize = dp(10f)
     }
     private val linePath = Path()

@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Volt · Monitor de Bateria</string>
 
-    <string name="tab_discharge">Descarregando</string>
-    <string name="tab_charge">Carregando</string>
+    <string name="tab_discharge">Ao vivo</string>
+    <string name="tab_charge">Carregar</string>
     <string name="tab_health">Saúde</string>
     <string name="tab_history">Histórico</string>
 

@@ -14,8 +14,9 @@ import com.gabigod.voltbattery.data.SessionStats
 import com.gabigod.voltbattery.databinding.FragmentHistoryBinding
 import com.gabigod.voltbattery.databinding.ItemSessionBinding
 import com.gabigod.voltbattery.util.Fmt
+import java.util.Locale
 
-/** "Histórico" tab: 24h level chart, today's totals and the session list. */
+/** "Histórico" tab: KPIs de 7 dias, gráfico 24h, resumo de hoje e lista de sessões. */
 class HistoryFragment : Fragment() {
 
     private var _binding: FragmentHistoryBinding? = null
@@ -58,6 +59,29 @@ class HistoryFragment : Fragment() {
             append(" carregados")
         }
 
+        // KPIs dos últimos 7 dias
+        val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+        val recent = db.recentSessions(60).filter { it.startTs >= weekAgo }
+        if (recent.isEmpty()) {
+            b.kpiTotal.text = "—"
+            b.kpiAvg.text = "—"
+            b.kpiScreen.text = "—"
+            b.kpiSess.text = "0"
+            b.kpiSessNote.text = "nenhuma sessão ainda"
+        } else {
+            val discharged = recent
+                .filter { it.type == SessionStats.TYPE_DISCHARGE }
+                .sumOf { it.mah.toDouble() }
+                .toFloat()
+            val screenS = recent.sumOf { it.screenOnS }
+            val charges = recent.count { it.type == SessionStats.TYPE_CHARGE }
+            b.kpiTotal.text = Fmt.mah(discharged)
+            b.kpiAvg.text = Fmt.mah(discharged / 7f)
+            b.kpiScreen.text = if (screenS > 0) Fmt.duration(screenS * 1000) else "—"
+            b.kpiSess.text = recent.size.toString()
+            b.kpiSessNote.text = "$charges recargas"
+        }
+
         val sessions = db.recentSessions(60)
         if (sessions.isEmpty()) {
             b.emptyState.visibility = View.VISIBLE
@@ -90,8 +114,8 @@ class HistoryFragment : Fragment() {
                 if (charging) R.drawable.ic_charge else R.drawable.ic_discharge
             )
             b.itemIcon.setColorFilter(
-                if (charging) android.graphics.Color.rgb(126, 211, 33)
-                else android.graphics.Color.rgb(255, 159, 10)
+                if (charging) android.graphics.Color.rgb(201, 247, 107)
+                else android.graphics.Color.rgb(255, 197, 104)
             )
             b.itemTitle.text = if (charging) "Carga" else "Descarga"
             b.itemTime.text = Fmt.dateTime(s.startTs)
@@ -106,7 +130,7 @@ class HistoryFragment : Fragment() {
                     append(" · ${share}% na tela")
                 }
             }
-            b.itemEnergy.text = String.format(java.util.Locale("pt", "BR"), "%.2f Wh", s.energyWh)
+            b.itemEnergy.text = String.format(Locale("pt", "BR"), "%.2f Wh", s.energyWh)
         }
     }
 }

@@ -11,137 +11,237 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
-
-        <com.gabigod.voltbattery.ui.GaugeView
-            android:id="@+id/gauge"
-            android:layout_width="230dp"
-            android:layout_height="230dp"
-            android:layout_gravity="center_horizontal" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="24dp">
 
         <TextView
-            android:id="@+id/statusTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="4dp"
+            android:letterSpacing="0.14"
+            android:text="VOLT · CARREGANDO"
+            android:textColor="@color/lime"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:fontFamily="@font/space_grotesk"
+            android:fontVariationSettings="'wght' 500"
+            android:letterSpacing="-0.02"
+            android:text="Carregamento"
             android:textColor="@color/text"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            tools:text="Carregando" />
+            android:textSize="24sp" />
 
         <TextView
-            android:id="@+id/speedValue"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="12dp"
+            android:text="Acompanhe a velocidade e cuide da longevidade das células."
             android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            tools:text="1.240 mA · 4,8 W" />
+            android:textSize="11.5sp" />
 
-        <TextView
-            android:id="@+id/hintPlugged"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:text="Conecte o carregador para acompanhar a carga"
-            android:textColor="@color/orange"
-            android:textSize="13sp"
-            android:visibility="gone" />
-
+        <!-- HERO -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
+            android:background="@drawable/hero_card"
+            android:orientation="vertical"
+            android:padding="16dp">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/statusTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tempo até 100%"
+                    android:background="@drawable/pill_bg"
+                    android:letterSpacing="0.06"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:text="DESCONECTADO"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    tools:text="●  CARREGADOR CONECTADO" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
                 <TextView
-                    android:id="@+id/timeToFull"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/text"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    tools:text="1h 12min"
-                    xmlns:tools="http://schemas.android.com/tools" />
+                    android:text="●  AO VIVO"
+                    android:textColor="@color/volt_dim"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <com.gabigod.voltbattery.ui.GaugeView
+                android:id="@+id/gauge"
+                android:layout_width="196dp"
+                android:layout_height="196dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="14dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="14dp"
+                android:text="Tempo estimado para 100%"
+                android:textColor="@color/text_secondary"
+                android:textSize="11.5sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Nesta sessão"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/addedMah"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/text"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    tools:text="1.240 mAh"
-                    xmlns:tools="http://schemas.android.com/tools" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/timeToFull"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="3dp"
+                android:fontFamily="@font/space_grotesk"
+                android:fontVariationSettings="'wght' 500"
+                android:letterSpacing="-0.04"
+                android:textColor="@color/text"
+                android:textSize="34sp"
+                tools:text="1h 12min" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Duração"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+            <TextView
+                android:id="@+id/speedValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="5dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:textColor="@color/text_secondary"
+                android:textSize="11.5sp"
+                tools:text="1.240 mA · 4,8 W" />
 
-                <TextView
-                    android:id="@+id/chargeTime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/text"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    tools:text="1h 7min"
-                    xmlns:tools="http://schemas.android.com/tools" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/hintPlugged"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/forecast_card"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="Conecte o carregador para acompanhar a carga"
+                android:textColor="@color/amber"
+                android:textSize="11.5sp"
+                android:visibility="gone" />
         </LinearLayout>
 
+        <!-- RESUMO DA SESSÃO -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/card"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/card_edge"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Resumo da sessão"
+                        android:textColor="@color/text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/pill_bg"
+                        android:paddingStart="9dp"
+                        android:paddingEnd="9dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:text="NESTA SESSÃO"
+                        android:textColor="@color/mint"
+                        android:textSize="8.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/addedMah"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/space_grotesk"
+                        android:fontVariationSettings="'wght' 500"
+                        android:letterSpacing="-0.04"
+                        android:textColor="@color/text"
+                        android:textSize="34sp"
+                        tools:text="1.240 mAh" />
+
+                    <TextView
+                        android:id="@+id/chargeTime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        tools:text="1h 7min" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Curva de carregamento · últimos 30 min"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <com.gabigod.voltbattery.ui.SparklineView
+                    android:id="@+id/chargeCurve"
+                    android:layout_width="match_parent"
+                    android:layout_height="110dp"
+                    android:layout_marginTop="6dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- STATUS DE CARGA -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/card_edge"
             app:strokeWidth="1dp">
@@ -157,32 +257,67 @@
                     android:layout_height="wrap_content"
                     android:text="Status de carga"
                     android:textColor="@color/text"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <com.gabigod.voltbattery.ui.StatBarView
                     android:id="@+id/rowCurrent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp" />
+                    android:layout_marginTop="12dp" />
 
                 <com.gabigod.voltbattery.ui.StatBarView
                     android:id="@+id/rowTemp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp" />
+                    android:layout_marginTop="12dp" />
 
                 <com.gabigod.voltbattery.ui.StatBarView
                     android:id="@+id/rowVoltage"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp" />
+                    android:layout_marginTop="12dp" />
 
                 <com.gabigod.voltbattery.ui.StatBarView
                     android:id="@+id/rowAdded"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp" />
+                    android:layout_marginTop="12dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- DICA -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/card_edge"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✓  Dica Volt"
+                    android:textColor="@color/mint"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Manter a carga entre 20% e 80% pode dobrar a vida útil das células. A carga desacelera após 80% para reduzir o desgaste."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -193,7 +328,7 @@
             android:layout_marginTop="12dp"
             android:visibility="gone"
             app:cardBackgroundColor="@color/card"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/card_edge"
             app:strokeWidth="1dp">
@@ -209,17 +344,18 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@color/text"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
                     tools:text="Última carga" />
 
                 <TextView
                     android:id="@+id/lastChargeDetail"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:fontFamily="@font/jetbrains_mono"
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
+                    android:textSize="11.5sp"
                     tools:text="12 dez, 03:14 · 3.120 mAh · 1h 42min · 12% → 100%" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

@@ -3,7 +3,7 @@
     <style name="Theme.Volt" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/lime</item>
         <item name="colorOnPrimary">@color/bg</item>
-        <item name="colorSecondary">@color/green</item>
+        <item name="colorSecondary">@color/mint</item>
         <item name="colorOnSecondary">@color/bg</item>
         <item name="colorSurface">@color/card</item>
         <item name="colorOnSurface">@color/text</item>
@@ -13,12 +13,22 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/manrope</item>
         <item name="bottomNavigationStyle">@style/Widget.Volt.BottomNav</item>
     </style>
 
     <style name="Widget.Volt.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="itemIconTint">@color/nav_item_color</item>
         <item name="itemTextColor">@color/nav_item_color</item>
-        <item name="android:background">@color/surface</item>
+        <item name="itemActiveIndicatorColor">@color/nav_indicator</item>
+        <item name="android:background">@drawable/nav_pill</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.Volt.NavLabel</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.Volt.NavLabel</item>
+    </style>
+
+    <style name="TextAppearance.Volt.NavLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 </resources>

@@ -6,6 +6,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import com.gabigod.voltbattery.R
+import com.gabigod.voltbattery.VoltApp
 import com.gabigod.voltbattery.data.BatteryLive
 import com.gabigod.voltbattery.data.SessionStats
 import com.gabigod.voltbattery.data.Snapshot
@@ -13,7 +15,7 @@ import com.gabigod.voltbattery.databinding.FragmentDischargeBinding
 import com.gabigod.voltbattery.util.Fmt
 import kotlin.math.abs
 
-/** "Descarregando" tab: gauge, time estimates, live discharge status and usage totals. */
+/** "Ao vivo" tab: ring de previsão, energia consumida, status, sparkline e notificação. */
 class DischargeFragment : Fragment() {
 
     private var _binding: FragmentDischargeBinding? = null
@@ -52,31 +54,38 @@ class DischargeFragment : Fragment() {
         val b = _binding ?: return
 
         val level = s.level
-        val color = when {
-            s.isCharging -> Color.rgb(126, 211, 33)
-            level <= 15 -> Color.rgb(255, 159, 10)
-            else -> Color.rgb(126, 211, 33)
-        }
-        b.gauge.setProgress(level / 100f, color)
-        b.gauge.setLabel(null)
+        b.gauge.setProgress(level / 100f)
+        b.gauge.setGradient(Color.rgb(212, 255, 125), Color.rgb(143, 206, 66)) // #D4FF7D → #8FCE42
+        b.gauge.setLabel("bateria restante")
 
-        // "A bateria em 57% dura"
-        val head = "A bateria em $level% dura"
-        b.headline.text = head
-
-        // Three time estimates: combined / screen on / screen off.
         val remainingFraction = (100 - level) / 100f
-        b.estCombinedValue.text = Fmt.hoursLeft(hoursFor(s.rates.combined, remainingFraction, s))
+        val hoursComb = hoursFor(s.rates.combined, remainingFraction, s)
+
+        b.headline.text = "Com $level% de carga, sua bateria dura"
+        b.heroTitle.text =
+            if (hoursComb > 0f) "até ${Fmt.hoursLeft(hoursComb)}" else "—"
+
+        // Três estimativas (tela / combinado / repouso).
         b.estScreenValue.text = Fmt.hoursLeft(hoursFor(s.rates.screenOn, remainingFraction, s))
+        b.estCombinedValue.text = Fmt.hoursLeft(hoursFor(s.rates.combined, remainingFraction, s))
         b.estIdleValue.text = Fmt.hoursLeft(hoursFor(s.rates.screenOff, remainingFraction, s))
 
-        // Status de descarga
+        val prefs = (requireActivity().application as VoltApp).prefs
+        val cap = when {
+            s.fullMah > 0f -> s.fullMah
+            prefs.designCapacityMah > 0 -> prefs.designCapacityMah.toFloat()
+            else -> 0f
+        }
+        b.capacityLine.text =
+            if (cap > 0f) "${Fmt.mah(cap)} de capacidade útil" else "capacidade não aferida"
+
+        // Status da descarga
         val powerW = (s.voltageMv / 1000f) * s.currentMa / 1000f
         b.rowCurrent.setStat(
             "Corrente da bateria",
             "${Fmt.w(powerW)} / ${Fmt.ma(s.currentMa)}",
             abs(s.currentMa) / 3000f,
-            Color.rgb(255, 214, 64)
+            Color.rgb(255, 197, 104)
         )
         val rate = s.rates.combined
         b.rowRate.setStat(
@@ -84,25 +93,17 @@ class DischargeFragment : Fragment() {
             if (rate >= 0f) Fmt.rate(-rate) else "—",
             if (rate >= 0f) rate / 10f else null
         )
-        b.rowTemp.setStat(
-            "Temperatura",
-            Fmt.temp(s.tempC),
-            (s.tempC - 15f) / 30f
-        )
-        b.rowVoltage.setStat(
-            "Tensão",
-            Fmt.mv(s.voltageMv),
-            (s.voltageMv - 3300) / 1100f
-        )
+        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f)
+        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f)
 
-        // Uso da bateria
+        // Energia consumida
         val sess = s.session
         val levelDrop = (sess.startLevel - level).coerceAtLeast(0)
-        val dropPct = if (sess.startLevel > 0) levelDrop else 0
-        b.totalPercent.text = "$dropPct%"
+        b.totalPercent.text = "$levelDrop%"
         b.totalDetail.text = if (sess.startTs > 0L)
             "${Fmt.mah(sess.mah)} em ${Fmt.duration(System.currentTimeMillis() - sess.startTs)}"
         else "—"
+        b.energyBar.progress = if (cap > 0f) (sess.mah / cap * 1000f).toInt().coerceIn(0, 1000) else 0
 
         b.screenMah.text = Fmt.mah(sess.screenOnMah)
         b.screenShare.text = "${Fmt.duration(sess.screenOnS * 1000)} na tela"
@@ -110,9 +111,44 @@ class DischargeFragment : Fragment() {
         b.sleepTime.text = Fmt.duration(sess.screenOffS * 1000)
         val totalS = sess.screenOnS + sess.screenOffS
         val sleepShare = if (totalS > 0) (sess.screenOffS * 100 / totalS).toInt() else 0
-        b.sleepShare.text = "$sleepShare% do tempo com a tela desligada"
+        b.sleepShare.text = "$sleepShare% do tempo"
 
         b.energyDetail.text = "${Fmt.wh(sess.energyWh)} · média ${Fmt.ma(sess.avgCurrentMa)}"
+
+        // Consumo em tempo real (sparkline dos últimos 5 min)
+        val win = BatteryLive.currentWindow(5 * 60_000L)
+        b.rtBig.text = Fmt.ma(s.currentMa).removeSuffix(" mA")
+        if (win.isNotEmpty()) {
+            val peak = win.maxBy { abs(it) }
+            val avg = win.average().toFloat()
+            b.rtPeak.text = "pico ${Fmt.ma(abs(peak)).removePrefix("+").removeSuffix(" mA")} mA"
+            b.rtAvg.text = "média ${Fmt.ma(abs(avg)).removePrefix("+").removeSuffix(" mA")} mA"
+        } else {
+            b.rtPeak.text = "pico —"
+            b.rtAvg.text = "média —"
+        }
+        b.rtPower.text = Fmt.w(abs(powerW)).removePrefix("+")
+        b.rtDrain.text = if (rate >= 0f) Fmt.rate(-rate) else "—"
+        b.rtForecast.text = if (hoursComb > 0f) Fmt.hoursLeft(hoursComb) else "—"
+        b.sparkLive.setData(win, Color.rgb(201, 247, 107))
+
+        // Prévia da notificação (estilo AccuBattery)
+        val left = if (hoursComb > 0f) Fmt.hoursLeft(hoursComb) else null
+        b.nTime.text = Fmt.clock(System.currentTimeMillis())
+        b.nNow.text = if (left != null) "Agora: ${Fmt.ma(s.currentMa)} ($left restantes)"
+        else "Agora: ${Fmt.ma(s.currentMa)}"
+
+        val discharge = sess.type == SessionStats.TYPE_DISCHARGE
+        val avgStr = if (discharge) Fmt.ma(-sess.avgCurrentMa) else Fmt.ma(sess.avgCurrentMa)
+        val rateStr = if (rate >= 0f) Fmt.rate(-rate) else "—"
+        b.nAvg.text = "Média: $avgStr · $rateStr (${Fmt.mah(sess.mah)} total)"
+
+        b.nOn.text = if (s.rates.screenOn >= 0f)
+            "Tela ligada: ${Fmt.rate(-s.rates.screenOn)} · ${Fmt.mah(sess.screenOnMah)}"
+        else "Tela ligada: —"
+        b.nOff.text = if (s.rates.screenOff >= 0f)
+            "Tela desligada: ${Fmt.rate(-s.rates.screenOff)} · ${Fmt.mah(sess.screenOffMah)}"
+        else "Tela desligada: —"
     }
 
     /** Converts a %/h rate into hours left, or -1 when unknown. */

@@ -1,5 +1,6 @@
 package com.gabigod.voltbattery.ui
 
+import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
@@ -14,8 +15,9 @@ import com.gabigod.voltbattery.data.BatteryLive
 import com.gabigod.voltbattery.data.Snapshot
 import com.gabigod.voltbattery.databinding.FragmentHealthBinding
 import com.gabigod.voltbattery.util.Fmt
+import java.util.Locale
 
-/** "Saúde" tab: battery health, estimated vs design capacity, cycles and sensor data. */
+/** "Saúde" tab: ring de saúde, capacidade estimada vs projeto, ciclos e sensores. */
 class HealthFragment : Fragment() {
 
     private var _binding: FragmentHealthBinding? = null
@@ -54,21 +56,48 @@ class HealthFragment : Fragment() {
         val b = _binding ?: return
         val prefs = (requireActivity().application as VoltApp).prefs
 
+        val full = s.fullMah
+        val design = prefs.designCapacityMah
+        val healthPct = if (full > 0f && design > 0) full / design * 100f else -1f
+
+        // Ring de saúde
+        b.gauge.setProgress(if (healthPct >= 0f) healthPct / 100f else 0f)
+        b.gauge.setGradient(Color.rgb(169, 247, 201), Color.rgb(184, 237, 88)) // #A9F7C9 → #B8ED58
+        b.gauge.setLabel("saúde")
+
+        b.healthTitle.text = when {
+            healthPct < 0f -> "Capacidade a definir"
+            healthPct >= 85f -> "Sua bateria está saudável"
+            healthPct >= 70f -> "Sua bateria está razoável"
+            else -> "Sua bateria está desgastada"
+        }
+        b.healthDesc.text = if (healthPct >= 0f) {
+            val loss = design - full
+            val cycles = if (s.cycleCount >= 0) "${s.cycleCount} ciclos" else "vários ciclos"
+            "Ela mantém ${String.format(Locale("pt", "BR"), "%.0f", healthPct)}% da capacidade " +
+                "original — perda de ${Fmt.mah(loss)} em $cycles."
+        } else {
+            "Defina a capacidade de projeto para estimar a saúde real da bateria."
+        }
+
+        b.tileCycles.text = if (s.cycleCount >= 0) "${s.cycleCount}" else "—"
+        b.tileFull.text =
+            if (full > 0f) String.format(Locale("pt", "BR"), "%,.0f", full) else "—"
+        b.tileTemp.text = Fmt.temp(s.tempC).replace(" °C", "°")
+
+        b.btnDesign.setOnClickListener { showDesignDialog() }
+
         b.rowHealthStatus.setStat("Status da saúde", healthLabel(s.health), null)
         b.rowCycles.setStat(
             "Ciclos de carga",
             if (s.cycleCount >= 0) "${s.cycleCount}" else "não suportado",
             null
         )
-
-        val full = s.fullMah
         b.rowFull.setStat(
             "Capacidade cheia estimada",
             if (full > 0f) Fmt.mah(full) else "—",
             null
         )
-
-        val design = prefs.designCapacityMah
         b.rowDesign.setStat(
             "Capacidade de projeto",
             if (design > 0) Fmt.mah(design.toFloat()) else "toque para definir",
@@ -77,15 +106,14 @@ class HealthFragment : Fragment() {
         b.rowDesign.setOnClickListener { showDesignDialog() }
 
         // Health percentage bar (full vs design).
-        if (full > 0f && design > 0) {
-            val healthPct = (full / design * 100f)
+        if (healthPct >= 0f) {
             b.rowHealthPercent.setStat(
                 "Saúde da bateria",
-                String.format(java.util.Locale("pt", "BR"), "%.0f%%", healthPct),
+                String.format(Locale("pt", "BR"), "%.0f%%", healthPct),
                 healthPct / 100f,
-                if (healthPct >= 85f) android.graphics.Color.rgb(126, 211, 33)
-                else if (healthPct >= 70f) android.graphics.Color.rgb(255, 214, 64)
-                else android.graphics.Color.rgb(255, 82, 82)
+                if (healthPct >= 85f) Color.rgb(121, 223, 177)
+                else if (healthPct >= 70f) Color.rgb(255, 197, 104)
+                else Color.rgb(255, 148, 114)
             )
         } else {
             b.rowHealthPercent.setStat(
