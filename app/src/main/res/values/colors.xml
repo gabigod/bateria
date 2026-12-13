@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#070906</color>
-    <color name="surface">#0F130D</color>
+    <color name="bg">#000000</color>
+    <color name="surface">#000000</color>
     <color name="card">#171B14</color>
     <color name="card_edge">#232A1E</color>
     <color name="lime">#C9F76B</color>
