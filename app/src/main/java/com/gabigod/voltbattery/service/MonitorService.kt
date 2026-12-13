@@ -25,7 +25,6 @@ import com.gabigod.voltbattery.data.Snapshot
 import com.gabigod.voltbattery.ui.MainActivity
 import com.gabigod.voltbattery.util.Fmt
 import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * Foreground service that samples the battery every 2 seconds, integrates mAh
@@ -159,7 +158,16 @@ class MonitorService : Service() {
         // Cycle count is reported as an intent extra (Android 14+, device dependent).
         val cycles = sticky.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)
 
-        val magMa = if (rawNow == Int.MIN_VALUE || rawNow == 0) 0f else abs(rawNow) / 1000f
+        // Most devices report CURRENT_NOW in µA, but several OEMs report mA
+        // directly. Reading an mA value as µA shrinks every mAh accumulation
+        // by 1000x. While the device is awake the true current cannot be
+        // below ~5 mA, so a tiny raw reading means the sensor is already in
+        // mA and must be used as-is (v1.0.2 session-mAh fix).
+        val magMa = when {
+            rawNow == Int.MIN_VALUE || rawNow == 0 -> 0f
+            abs(rawNow) < 5_000 -> abs(rawNow).toFloat()
+            else -> abs(rawNow) / 1000f
+        }
         val currentMa = when {
             plugged != 0 -> magMa          // charging (or full while plugged)
             status == BatteryManager.BATTERY_STATUS_DISCHARGING -> -magMa
@@ -229,27 +237,42 @@ class MonitorService : Service() {
     }
 
     /**
-     * Returns the mAh attributed to this tick. Prefers the fuel gauge's charge
-     * counter delta (accurate across long CPU-sleep gaps); falls back to
-     * integrating |current| x time when the counter is missing or jumps wildly.
+     * Returns the mAh attributed to this tick.
+     *
+     * v1.0.2 session-mAh fix — the previous logic credited the fuel gauge's
+     * CHARGE_COUNTER delta on every tick, but that counter only updates in
+     * coarse steps (often once per 1%): frozen ticks credited zero and
+     * blocked the fallback (session total stalled), while occasional
+     * recalibration jumps (accepted up to 1500 mAh) inflated it. Integrating
+     * instantaneous current across long sleep gaps overcharged those ticks
+     * as well.
+     *
+     * Now:
+     *  - short ticks always integrate |current| x time — smooth, and sensor
+     *    noise averages out over the session;
+     *  - gaps longer than [LONG_GAP_MS] (device slept / service delayed) use
+     *    the charge-counter delta when its sign and magnitude are plausible
+     *    for the gap, since the wake-up current doesn't represent it;
+     *  - a frozen counter (no movement) or a glitch falls back to current;
+     *  - every tick is capped to a physically sane maximum.
      */
     private fun integrate(dtMs: Long, dtH: Float, counterMah: Float, magMa: Float, voltageMv: Int): Float {
-        var tickMah = 0f
-        var usedCounter = false
+        val expected = magMa * dtH
+        val currentAvailable = magMa > 0f
+        var tickMah = expected
 
-        if (counterMah > 0f && lastCcMah > 0f) {
+        val preferCounter = !currentAvailable || dtMs > LONG_GAP_MS
+        if (preferCounter && counterMah > 0f && lastCcMah > 0f) {
             val delta = counterMah - lastCcMah // positive while charging
-            val signOk = if (sessionType == SessionStats.TYPE_CHARGE) delta >= -30f else delta <= 30f
-            val bounded = abs(delta) <= 1500f
-            if (signOk && bounded) {
-                tickMah = if (sessionType == SessionStats.TYPE_CHARGE) max(0f, delta) else max(0f, -delta)
-                usedCounter = true
+            val signOk = if (sessionType == SessionStats.TYPE_CHARGE) delta >= -50f else delta <= 50f
+            val ceiling = if (currentAvailable) (expected * 4f + 60f).coerceAtMost(2500f) else 2500f
+            val plausible = abs(delta) in 0.5f..ceiling
+            if (signOk && plausible) {
+                tickMah = if (sessionType == SessionStats.TYPE_CHARGE) delta else -delta
             }
         }
-        if (!usedCounter) {
-            tickMah = magMa * dtH
-        }
 
+        tickMah = tickMah.coerceIn(0f, 2500f)
         if (tickMah > 0f) {
             mah += tickMah
             energyWh += (voltageMv / 1000f) * tickMah / 1000f
@@ -452,6 +475,7 @@ class MonitorService : Service() {
     companion object {
         private const val TAG = "VoltMonitor"
         private const val TICK_MS = 2000L
+        private const val LONG_GAP_MS = 60_000L // beyond this, trust the charge counter
         private const val MAX_GAP_MS = 6L * 3600 * 1000 // clamp absurd clock jumps
         private const val DB_INTERVAL_MS = 15_000L
         private const val SAMPLE_INTERVAL_MS = 60_000L
