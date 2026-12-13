@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # necessário para contar commits (versionCode)
 
       - uses: actions/setup-node@v4
         with:
@@ -31,15 +33,20 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Assemble debug APK
+      - name: Calcular versionCode
+        # 1000 + nº de commits: sempre maior que o APK já instalado (1000)
+        # e sempre crescente, para o Android aceitar atualizar por cima.
+        run: echo "VERSION_CODE=$((1000 + $(git rev-list --count HEAD)))" >> "$GITHUB_ENV"
+
+      - name: Assemble APKs
         working-directory: android
         env:
-          # versionCode sempre crescente (1000 + nº do build) para o Android
-          # aceitar atualização por cima da versão instalada.
-          VERSION_CODE: ${{ 1000 + github.run_number }}
-        run: gradle assembleDebug --no-daemon
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+        run: gradle assembleRelease assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: volt-apk-debug-v${{ 1000 + github.run_number }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: volt-apk-${{ env.VERSION_CODE }}
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/debug/*.apk
