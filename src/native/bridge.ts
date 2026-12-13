@@ -6,18 +6,20 @@ export interface BatteryStatus {
   charging: boolean;
   currentMilliAmps: number;   // NEGATIVO = descarregando, POSITIVO = carregando
   temperatureC: number;
-  voltageMilliVolts: number;
-  powerW: number;             // mesmo sinal da corrente (−W = saindo da bateria)
   real: boolean;
 }
 
-export interface AppUsageEntry {
-  packageName: string;
-  appName: string;
-  foregroundMinutes: number;
-  batteryPercent: number;
+/** Sessão atual: mAh total, taxa %/min, %/h e tempo restante — tudo real. */
+export interface CurrentSession {
+  level: number;
+  charging: boolean;
+  currentMilliAmps: number;
+  temperatureC: number;
+  mahTotal: number;        // mAh da sessão: NEGATIVO = descarregando, POSITIVO = carregando
+  pctPerMin: number;       // %/min (sinal: + subindo, − descendo)
+  pctPerHour: number;      // %/h (sinal: + subindo, − descendo)
+  minutesLeft: number;     // min até 100% (carregando) ou 0% (descarregando); -1 = indeterminado
   real: boolean;
-  color?: string;
 }
 
 export interface DaySample {
@@ -25,9 +27,7 @@ export interface DaySample {
   time: string;
   level: number;
   temperature: number;
-  voltage: number;
   current: number;   // mA, negativo = descarregando
-  power: number;     // W, mesmo sinal
 }
 
 export interface DaySummary {
@@ -40,7 +40,6 @@ export interface DaySummary {
   minLevel: number;
   maxLevel: number;
   avgCurrent: number;
-  avgVoltage: number;
   totalDrain: number;
   screenTime: number;
   charges: number;
@@ -74,22 +73,16 @@ declare global {
   interface Window {
     AndroidBridge?: {
       getBatteryStatus(): string;
-      hasUsagePermission(): boolean;
-      openUsageAccessSettings(): void;
+      getCurrentSession(): string;
       getDaySamples(offset: number): string;
       getDailySummaries(days: number): string;
       getChargingSessions(maxSessions: number): string;
       getHealthInfo(): string;
-      getAppUsage(hours: number): string;
     };
   }
 }
 
 export const isNative = () => typeof window !== 'undefined' && !!window.AndroidBridge;
-
-/** Potência com o MESMO sinal da corrente: corrente negativa => W negativo. */
-export const powerW = (currentMa: number, voltageMv: number) =>
-  (currentMa * voltageMv) / 1_000_000;
 
 // ---- Bateria (instantâneo) ----
 
@@ -112,15 +105,11 @@ export async function getBatteryStatus(): Promise<BatteryStatus> {
   if (isNative()) {
     try {
       const s = JSON.parse(window.AndroidBridge!.getBatteryStatus());
-      const currentMa = Number(s.currentMilliAmps) || 0;
-      const voltageMv = Number(s.voltageMilliVolts) || 0;
       return {
         level: Math.round(Number(s.level) || 0),
         charging: !!s.charging,
-        currentMilliAmps: currentMa,
+        currentMilliAmps: Number(s.currentMilliAmps) || 0,
         temperatureC: Number(s.temperatureC) || 0,
-        voltageMilliVolts: voltageMv,
-        powerW: powerW(currentMa, voltageMv),
         real: true,
       };
     } catch { /* cai para o fallback */ }
@@ -133,8 +122,6 @@ export async function getBatteryStatus(): Promise<BatteryStatus> {
       charging: b.charging,
       currentMilliAmps: 0,
       temperatureC: 0,
-      voltageMilliVolts: 0,
-      powerW: 0,
       real: false,
     };
   }
@@ -145,63 +132,24 @@ export async function getBatteryStatus(): Promise<BatteryStatus> {
     charging: false,
     currentMilliAmps: -432,
     temperatureC: 33.5,
-    voltageMilliVolts: 3912,
-    powerW: -1.69,
     real: false,
   };
 }
 
-// ---- Uso por app ----
+// ---- Sessão atual (mAh total, %/min, tempo restante) ----
 
-const DEMO_APP_USAGE: AppUsageEntry[] = [
-  { packageName: 'com.social.app', appName: 'Redes sociais', foregroundMinutes: 96, batteryPercent: 34, real: false },
-  { packageName: 'com.video.app', appName: 'Vídeos', foregroundMinutes: 61, batteryPercent: 22, real: false },
-  { packageName: 'com.google.android.apps.maps', appName: 'Mapas', foregroundMinutes: 24, batteryPercent: 14, real: false },
-  { packageName: 'com.chrome.dev', appName: 'Navegador', foregroundMinutes: 38, batteryPercent: 12, real: false },
-  { packageName: 'com.game.app', appName: 'Jogos', foregroundMinutes: 12, batteryPercent: 10, real: false },
-  { packageName: 'outros', appName: 'Outros apps', foregroundMinutes: 43, batteryPercent: 8, real: false },
-];
-
-const USAGE_COLORS = ['#22c55e', '#06b6d4', '#eab308', '#ef4444', '#a855f7', '#3b82f6', '#f97316', '#ec4899', '#14b8a6', '#8b5cf6'];
-
-export function getAppUsage(hours = 24): AppUsageEntry[] {
+export function getCurrentSession(): CurrentSession {
   if (isNative()) {
     try {
-      const list: AppUsageEntry[] = JSON.parse(window.AndroidBridge!.getAppUsage(hours));
-      return list
-        .sort((a, b) => b.batteryPercent - a.batteryPercent)
-        .slice(0, 8)
-        .map((e, i) => ({ ...e, color: USAGE_COLORS[i % USAGE_COLORS.length] }));
-    } catch { /* cai para demo */ }
+      const s = JSON.parse(window.AndroidBridge!.getCurrentSession());
+      return { ...s, real: true };
+    } catch { /* fallback */ }
   }
-  return DEMO_APP_USAGE.map((e, i) => ({ ...e, color: USAGE_COLORS[i % USAGE_COLORS.length] }));
-}
-
-// ---- Permissão de uso ----
-
-export const hasUsagePermission = () => isNative() && window.AndroidBridge!.hasUsagePermission();
-export const openUsageAccessSettings = () => {
-  if (isNative()) window.AndroidBridge!.openUsageAccessSettings();
-};
-
-/**
- * Aguarda a permissão de estatísticas de uso ser concedida.
- * Retorna true se concedida, false se `timeoutMs` expirar sem mudança.
- */
-export function waitForUsagePermission(timeoutMs = 90_000): Promise<boolean> {
-  if (!isNative() || hasUsagePermission()) return Promise.resolve(hasUsagePermission());
-  return new Promise(resolve => {
-    const t0 = Date.now();
-    const timer = setInterval(() => {
-      if (hasUsagePermission()) {
-        clearInterval(timer);
-        resolve(true);
-      } else if (Date.now() - t0 > timeoutMs) {
-        clearInterval(timer);
-        resolve(false);
-      }
-    }, 1000);
-  });
+  return {
+    level: 56, charging: false, currentMilliAmps: -432, temperatureC: 33.5,
+    mahTotal: -1180, pctPerMin: -0.062, pctPerHour: -3.7, minutesLeft: 903,
+    real: false,
+  };
 }
 
 // ---- Histórico real (APK) ----
@@ -216,16 +164,14 @@ export function getDaySamples(offset: number): DaySample[] {
   if (isNative()) {
     try {
       const raw = JSON.parse(window.AndroidBridge!.getDaySamples(offset)) as Array<
-        { ts: number; level: number; temperature: number; voltage: number; current: number; power?: number }
+        { ts: number; level: number; temperature: number; current: number }
       >;
       return raw.map(s => ({
         timestamp: s.ts,
         time: timeOf(s.ts),
         level: s.level,
         temperature: s.temperature,
-        voltage: s.voltage,
         current: s.current,
-        power: s.power ?? powerW(s.current, s.voltage),
       }));
     } catch { /* fallback */ }
   }
@@ -292,5 +238,11 @@ export function barGradient(color: string): string {
 // Normalizações (0..1) para as barras — como no AccuBattery
 export const normCurrent = (mA: number) => Math.min(1, Math.abs(mA) / 1200);   // 1200 mA = crítico
 export const normTemp = (c: number) => Math.max(0, Math.min(1, (c - 25) / 20)); // 25°C verde, 45°C vermelho
-export const normUsagePerHour = (p: number) => Math.min(1, p / 25);             // 25 %/h = crítico
-export const normVoltage = (mv: number) => Math.max(0, Math.min(1, (mv - 3300) / (4400 - 3300)));
+export const normUsagePerHour = (p: number) => Math.min(1, Math.abs(p) / 25);   // 25 %/h = crítico
+
+/** Formata minutos em "1h 23min". */
+export const fmtDuration = (min: number) => {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h > 0 ? `${h}h ${m}min` : `${m}min`;
+};

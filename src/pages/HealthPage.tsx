@@ -22,7 +22,7 @@ const HealthPage: React.FC = () => {
   }, []);
 
   const currentHealth = health?.healthPercent ?? 100;
-  const designCapacity = health?.designCapacity ?? 4500;
+  const designCapacity = health?.designCapacity ?? 5000;
   const estimatedCapacity = health?.estimatedCapacity ?? designCapacity;
   const totalCycles = health?.cycleCount ?? 0;
   const isReal = health?.real ?? false;
@@ -142,8 +142,8 @@ const HealthPage: React.FC = () => {
                 <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                 <XAxis dataKey="day" stroke="#222" tick={{ fill: '#444', fontSize: 9 }} axisLine={false} tickLine={false} interval={2} />
                 <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} domain={[20, 50]} axisLine={false} tickLine={false} />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#222', strokeWidth: 1 }} />
-                <Area type="monotone" dataKey="maxTemp" stroke="#f97316" fill="url(#tempHealthGrad)" strokeWidth={1.5} dot={false} name="Máx °C" activeDot={{ r: 3, strokeWidth: 0 }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
+                <Area type="monotone" dataKey="maxTemp" stroke="#f97316" fill="url(#tempHealthGrad)" strokeWidth={1.5} dot={false} name="Máx °C" />
                 <Line type="monotone" dataKey="avgTemp" stroke="#eab308" strokeWidth={1} dot={false} strokeDasharray="4 2" name="Média °C" />
               </AreaChart>
             </ResponsiveContainer>

@@ -4,6 +4,7 @@ interface CircularProgressProps {
   percentage: number;
   size?: number;
   strokeWidth?: number;
+  color?: string;   // cor fixa (ex.: verde quando carregando); sem ela usa o gradiente do nível
   children?: React.ReactNode;
 }
 
@@ -11,6 +12,7 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
   percentage,
   size = 200,
   strokeWidth = 10,
+  color: colorOverride,
   children,
 }) => {
   const radius = (size - strokeWidth) / 2;
@@ -25,7 +27,7 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
     return '#ef4444';
   };
 
-  const color = getColor();
+  const color = colorOverride ?? getColor();
 
   return (
     <div className="relative inline-flex items-center justify-center">

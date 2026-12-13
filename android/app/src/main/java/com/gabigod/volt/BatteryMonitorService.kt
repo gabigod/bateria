@@ -3,6 +3,7 @@ package com.gabigod.volt
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -61,22 +62,37 @@ class BatteryMonitorService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val now = BatteryStore.readNow(this)
-        val level = now.optDouble("level")
-        val charging = now.optBoolean("charging")
-        val currentMa = now.optDouble("currentMilliAmps")
-        val tempC = now.optDouble("temperatureC")
-        val voltMv = now.optInt("voltageMilliVolts")
+        val session = BatteryStore.currentSession(this)
+        val level = session.optDouble("level")
+        val charging = session.optBoolean("charging")
+        val mahTotal = session.optDouble("mahTotal")
+        val tempC = session.optDouble("temperatureC")
+        val minutesLeft = session.optDouble("minutesLeft", -1.0)
 
-        val powerW = currentMa * voltMv / 1_000_000.0
+        // Tocar na notificação abre o app
+        val openIntent = packageManager.getLaunchIntentForPackage(packageName)
+        val contentIntent = if (openIntent != null) {
+            PendingIntent.getActivity(
+                this, 0, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else null
+
+        val timeLeft: String = if (minutesLeft >= 0) {
+            val h = (minutesLeft / 60).toInt()
+            val m = (minutesLeft % 60).toInt()
+            if (charging) "cheio em ${if (h > 0) "${h}h " else ""}${m}min"
+            else "${if (h > 0) "${h}h " else ""}${m}min até acabar"
+        } else "—"
+
         val title: String
-        val lineCurrent: String
+        val mahLine: String
         if (charging) {
             title = "⚡ Carregando · %d%%".format(level.toInt())
-            lineCurrent = "+%s mA · +%s W".format(fmt0(currentMa), fmt2(powerW))
+            mahLine = "+%s mAh".format(fmt1(mahTotal))
         } else {
             title = "🔋 %d%% restantes".format(level.toInt())
-            lineCurrent = "%s mA · %s W".format(fmt0(currentMa), fmt2(powerW))
+            mahLine = "%s mAh".format(fmt1(mahTotal))
         }
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -89,13 +105,13 @@ class BatteryMonitorService : Service() {
         return builder
             .setSmallIcon(R.drawable.ic_battery)
             .setContentTitle(title)
-            .setContentText("%s · %.1f°C · %d mV".format(lineCurrent, tempC, voltMv))
+            .setContentText("%s · %.1f°C · %s".format(mahLine, tempC, timeLeft))
             .setStyle(Notification.BigTextStyle().bigText(
-                "Corrente: %s\nTemperatura: %.1f °C\nTensão: %d mV\n%s".format(
-                    lineCurrent, tempC, voltMv,
-                    if (charging) "Carregando" else "Descarregando",
+                "%s mAh\nTemperatura: %.1f °C\n%s".format(
+                    fmt1(mahTotal), tempC, timeLeft,
                 )
             ))
+            .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -103,8 +119,8 @@ class BatteryMonitorService : Service() {
             .build()
     }
 
-    private fun fmt0(v: Double): String = if (kotlin.math.abs(v) >= 100) "%.0f".format(v) else "%.1f".format(v)
-    private fun fmt2(v: Double): String = "%.2f".format(v)
+    private fun fmt1(v: Double): String =
+        if (kotlin.math.abs(v) >= 1000) "%,.0f".format(v) else "%.1f".format(v)
 
     companion object {
         const val CHANNEL_ID = "volt_battery_status"

@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import DischargingPage from './pages/DischargingPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import ChargingPage from './pages/ChargingPage';
 import HealthPage from './pages/HealthPage';
 import HistoryPage from './pages/HistoryPage';
-import { isNative, hasUsagePermission, openUsageAccessSettings } from './native/bridge';
 
 type Tab = 'monitor' | 'analytics' | 'charging' | 'health' | 'history';
 
@@ -59,18 +58,6 @@ const TAB_COLORS: Record<Tab, string> = {
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('monitor');
-  // Diálogo de permissão de uso: aparece no primeiro uso do APK enquanto não concedida
-  const [permDialog, setPermDialog] = useState(false);
-
-  useEffect(() => {
-    if (!isNative()) return;
-    if (!hasUsagePermission()) setPermDialog(true);
-    // Vigia: quando o usuário conceder, fecha o diálogo automaticamente
-    const i = setInterval(() => {
-      if (hasUsagePermission()) setPermDialog(false);
-    }, 2000);
-    return () => clearInterval(i);
-  }, []);
 
   const renderPage = () => {
     switch (activeTab) {
@@ -96,41 +83,6 @@ const App: React.FC = () => {
     <div className="max-w-lg mx-auto relative" style={{ backgroundColor: '#000', color: '#fff' }}>
       {/* Page content — fluxo normal do documento: o scroll é do body/WebView */}
       <div id="volt-page">{renderPage()}</div>
-
-      {/* Permissão de uso — diálogo inicial (só no APK, enquanto não concedida) */}
-      {permDialog && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center px-6"
-          style={{ background: 'rgba(0,0,0,0.85)' }}
-        >
-          <div className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-2xl p-6 max-w-sm w-full">
-            <div className="text-center mb-4">
-              <div className="text-3xl mb-2">🔋</div>
-              <h2 className="text-white text-lg font-bold">Acesso aos dados de uso</h2>
-            </div>
-            <p className="text-[#888] text-sm leading-relaxed mb-4">
-              O Volt monitora a bateria de verdade e mostra quanto <b className="text-[#aaa]">cada app</b> está
-              consumindo. Para isso o Android exige que você conceda o acesso aos dados de uso
-              (o mesmo que apps como o AccuBattery pedem). A lista de consumo aparece
-              automaticamente assim que você conceder — sem precisar reiniciar o app.
-            </p>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={() => openUsageAccessSettings()}
-                className="bg-[#22c55e] text-black text-sm font-bold px-5 py-3 rounded-xl active:scale-95 transition-transform"
-              >
-                Conceder agora
-              </button>
-              <button
-                onClick={() => setPermDialog(false)}
-                className="bg-[#141414] text-[#777] text-sm font-medium px-5 py-2.5 rounded-xl active:scale-95 transition-transform"
-              >
-                Mais tarde
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Bottom Navigation */}
       <nav

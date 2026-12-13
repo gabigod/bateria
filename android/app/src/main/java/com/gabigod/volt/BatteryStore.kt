@@ -39,21 +39,23 @@ object BatteryStore {
         val temp = (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
         val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
 
-        // Muitos kernels reportam µA; outros reportam mA. Normalizamos para mA:
-        // valores típicos ficam entre 0.1 e 12000 mA (0.0001..12 A).
+        // BATTERY_PROPERTY_CURRENT_NOW é oficialmente em µA, mas alguns kernels
+        // reportam mA. Heurística: acima de 12.000 (12 A) é impossível como mA,
+        // então trata-se de µA -> converte. Abaixo disso, já está em mA.
         val currentMa: Double = when {
-            kotlin.math.abs(rawCurrent) > 100_000 -> rawCurrent / 1000.0   // µA -> mA
+            kotlin.math.abs(rawCurrent) > 12_000 -> rawCurrent / 1000.0   // µA -> mA
             else -> rawCurrent.toDouble()                                  // já em mA
         }
         // Convenção da UI: negativo = saindo da bateria.
-        // Nalguns kernels o sinal já vem invertido; o EXTRA_STATUS decide o que
-        // realmente está acontecendo e normalizamos o sinal de acordo.
+        // O EXTRA_STATUS decide o que realmente está acontecendo e normalizamos o sinal.
         val signed = if (charging) kotlin.math.abs(currentMa) else -kotlin.math.abs(currentMa)
+        // Sanidade: corrente de telefone fica entre -12000 e +12000 mA
+        val clamped = signed.coerceIn(-12_000.0, 12_000.0)
 
         return JSONObject().apply {
             put("level", level.toDouble())
             put("charging", charging)
-            put("currentMilliAmps", signed)
+            put("currentMilliAmps", clamped)
             put("temperatureC", temp)
             put("voltageMilliVolts", voltage.toDouble())
         }
@@ -133,7 +135,6 @@ object BatteryStore {
             val levels = samples.map { it.level }
             val temps = samples.map { it.temp }
             val discharging = samples.filter { it.current < 0 }
-            val charging = samples.filter { it.current > 0 }
             val drain = if (levels.isNotEmpty()) (levels.max() - levels.min()) else 0.0
             // Tempo de tela aproximado: minutos com corrente de descarga presente
             val screenMin = discharging.size.toDouble()
@@ -152,7 +153,7 @@ object BatteryStore {
                 put("avgVoltage", round1(samples.map { it.voltage }.average()))
                 put("totalDrain", round1(drain))
                 put("screenTime", round1(screenTime))
-                put("charges", countChargeSessions(charging.size + discharging.size, samples))
+                put("charges", countChargeSessions(charging = samples, samples))
                 put("cycleCount", round1(cycle))
                 put("sampleCount", samples.size)
             }
@@ -160,6 +161,73 @@ object BatteryStore {
         }
         return out
     }
+
+    /** Dados da sessão atual (desde a última transição de carga/descarga). */
+    fun currentSession(context: Context): JSONObject {
+        val samples = samplesForDay(context, 0)
+        val now = readNow(context)
+        val level = now.optDouble("level")
+        val charging = now.optBoolean("charging")
+        val currentMa = now.optDouble("currentMilliAmps")
+        val tempC = now.optDouble("temperatureC")
+
+        // mAh total da sessão: soma de mA * intervalo(h) das amostras desde a
+        // última transição; negativo = descarregando, positivo = carregando
+        var mAh = 0.0
+        var sessionStart = 0
+        // procura a última transição do sinal da corrente
+        if (samples.size >= 2) {
+            var i = samples.size - 1
+            while (i > 0) {
+                val cur = samples[i].current
+                val prev = samples[i - 1].current
+                if (cur > 0 && prev <= 0) { sessionStart = i; break }
+                if (cur < 0 && prev >= 0) { sessionStart = i; break }
+                if (cur == 0.0 && prev != 0.0) { sessionStart = i; break }
+                i--
+            }
+            // mAh acumulado com o sinal da sessão
+            for (k in sessionStart until samples.size) {
+                val s = samples[k]
+                val sign = if (charging) 1 else -1
+                mAh += kotlin.math.abs(s.current) * sign * (SAMPLE_INTERVAL_MS / 3_600_000.0)
+            }
+        }
+
+        // Taxa %/min observada na sessão (média móvel das últimas amostras)
+        val window = samples.takeLast(20)
+        var pctPerMin = 0.0
+        if (window.size >= 2) {
+            val dtMin = (window.last().ts - window.first().ts) / 60_000.0
+            if (dtMin > 0) {
+                pctPerMin = (window.last().level - window.first().level) / dtMin
+            }
+        }
+        if (pctPerMin == 0.0) {
+            // fallback: deriva da corrente e da capacidade (5000 mAh)
+            pctPerMin = currentMa / 5000.0 * 60.0
+        }
+
+        // Tempo restante até 100% (carregando) ou 0% (descarregando)
+        val minsLeft: Double = if (charging) {
+            if (pctPerMin > 0) (100.0 - level) / pctPerMin else Double.POSITIVE_INFINITY
+        } else {
+            if (pctPerMin < 0) level / -pctPerMin else Double.POSITIVE_INFINITY
+        }
+
+        return JSONObject().apply {
+            put("level", level)
+            put("charging", charging)
+            put("currentMilliAmps", currentMa)
+            put("temperatureC", tempC)
+            put("mahTotal", round1(mAh))
+            put("pctPerMin", round2(pctPerMin))
+            put("pctPerHour", round2(pctPerMin * 60))
+            put("minutesLeft", if (minsLeft.isInfinite()) -1 else round1(minsLeft))
+        }
+    }
+
+    private fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
 
     /** Sessões de carregamento derivadas das amostras (transições negativo -> positivo). */
     fun chargingSessions(context: Context, maxSessions: Int = 10): JSONArray {
@@ -235,7 +303,7 @@ object BatteryStore {
         }
         // Saúde estimada a partir dos ciclos (modelo linear simples, ~0.0125%/ciclo
         // até 500 ciclos = 80%). Sem API pública de cycle count no Android.
-        val designCapacity = 4500
+        val designCapacity = 5000
         val health = (100.0 - cycles * 0.0125).coerceAtLeast(60.0).coerceAtMost(100.0)
         return JSONObject().apply {
             put("cycleCount", round1(cycles))
@@ -246,7 +314,7 @@ object BatteryStore {
         }
     }
 
-    private fun countChargeSessions(mixed: Int, samples: List<Sample>): Int {
+    private fun countChargeSessions(charging: List<Sample>, samples: List<Sample>): Int {
         var n = 0
         var prevPositive = false
         for (s in samples) {

@@ -5,7 +5,7 @@ import {
   LineChart, Line, BarChart, Bar, Cell,
 } from 'recharts';
 import ChartTooltip from '../components/ChartTooltip';
-import { useBattery, fmtAmps, fmtWatts } from '../hooks/useBattery';
+import { useBattery, fmtAmps } from '../hooks/useBattery';
 
 const ChargingPage: React.FC = () => {
   const { status } = useBattery();
@@ -52,7 +52,6 @@ const ChargingPage: React.FC = () => {
               {[
                 { label: 'Nível', value: `${status.level}%`, color: '#22c55e' },
                 { label: 'Corrente', value: fmtAmps(status.currentMilliAmps), color: '#06b6d4' },
-                { label: 'Potência', value: fmtWatts(status.powerW), color: '#eab308' },
                 { label: 'Temperatura', value: `${status.temperatureC.toFixed(1)}°C`, color: '#f97316' },
               ].map(item => (
                 <div key={item.label} className="bg-[#0a0a0a] border border-[#111] rounded-xl p-3">
@@ -133,8 +132,8 @@ const ChargingPage: React.FC = () => {
                 <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                 <XAxis dataKey="time" stroke="#222" tick={{ fill: '#444', fontSize: 10 }} interval={Math.max(1, Math.floor(chargingPoints.length / 5))} axisLine={false} tickLine={false} />
                 <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} domain={[0, 100]} axisLine={false} tickLine={false} />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#222', strokeWidth: 1 }} />
-                <Area type="monotone" dataKey="level" stroke="#eab308" fill="url(#chargeGrad)" strokeWidth={2} dot={false} name="Nível %" activeDot={{ r: 3, strokeWidth: 0 }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
+                <Area type="monotone" dataKey="level" stroke="#eab308" fill="url(#chargeGrad)" strokeWidth={2} dot={false} name="Nível %" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -151,8 +150,8 @@ const ChargingPage: React.FC = () => {
                 <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                 <XAxis dataKey="time" stroke="#222" tick={{ fill: '#444', fontSize: 10 }} interval={Math.max(1, Math.floor(chargingPoints.length / 5))} axisLine={false} tickLine={false} />
                 <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} axisLine={false} tickLine={false} />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#222', strokeWidth: 1 }} />
-                <Line type="monotone" dataKey="current" stroke="#06b6d4" strokeWidth={1.5} dot={false} name="Corrente mA" activeDot={{ r: 3, strokeWidth: 0 }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
+                <Line type="monotone" dataKey="current" stroke="#06b6d4" strokeWidth={1.5} dot={false} name="Corrente mA" />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -169,7 +168,7 @@ const ChargingPage: React.FC = () => {
                 <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                 <XAxis dataKey="name" stroke="#222" tick={{ fill: '#444', fontSize: 10 }} axisLine={false} tickLine={false} />
                 <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} axisLine={false} tickLine={false} />
-                <Tooltip content={<ChartTooltip />} cursor={{ fill: '#ffffff08' }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
                 <Bar dataKey="energy" name="mAh" radius={[6, 6, 0, 0]}>
                   {sessionBarData.map((_s, i) => (
                     <Cell key={i} fill={i === sessionBarData.length - 1 ? '#22c55e' : '#1a3a2a'} />

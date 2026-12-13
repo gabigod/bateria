@@ -42,6 +42,15 @@ html { scroll-behavior: smooth; }
 /* Recharts */
 .recharts-tooltip-wrapper { outline: none !important; }
 .recharts-surface { overflow: visible; }
+/* Gráficos: deslizar vertical da página passa por cima do gráfico sem travar;
+   tooltip só em toque parado (sem arrastar). */
+.recharts-responsive-container,
+.recharts-wrapper {
+  touch-action: pan-y;
+}
+.recharts-tooltip-wrapper {
+  pointer-events: none !important;
+}
 
 /* Pulse for live dot */
 @keyframes livePulse {

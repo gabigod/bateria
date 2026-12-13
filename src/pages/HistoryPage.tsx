@@ -103,7 +103,7 @@ const HistoryPage: React.FC = () => {
                   <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                   <XAxis dataKey="day" stroke="#222" tick={{ fill: '#444', fontSize: 9 }} axisLine={false} tickLine={false} interval={1} />
                   <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} domain={[0, 100]} axisLine={false} tickLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: '#ffffff05' }} />
+                  <Tooltip content={<ChartTooltip />} cursor={false} />
                   <Bar dataKey="drain" name="Descarga %" radius={[4, 4, 0, 0]}>
                     {drainData.map((d, i) => (
                       <Cell key={i} fill={d.drain > 85 ? '#ef4444' : d.drain > 60 ? '#eab308' : '#22c55e'} />
@@ -129,8 +129,8 @@ const HistoryPage: React.FC = () => {
                   <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                   <XAxis dataKey="day" stroke="#222" tick={{ fill: '#444', fontSize: 9 }} axisLine={false} tickLine={false} interval={1} />
                   <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} domain={[20, 50]} axisLine={false} tickLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#222', strokeWidth: 1 }} />
-                  <Area type="monotone" dataKey="max" stroke="#f97316" fill="url(#tempHistGrad)" strokeWidth={1.5} dot={false} name="Máx °C" activeDot={{ r: 3, strokeWidth: 0 }} />
+                  <Tooltip content={<ChartTooltip />} cursor={false} />
+                  <Area type="monotone" dataKey="max" stroke="#f97316" fill="url(#tempHistGrad)" strokeWidth={1.5} dot={false} name="Máx °C" />
                   <Area type="monotone" dataKey="avg" stroke="#eab308" fill="none" strokeWidth={1} dot={false} name="Média °C" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -146,7 +146,7 @@ const HistoryPage: React.FC = () => {
                   <CartesianGrid strokeDasharray="2 4" stroke="#0d0d0d" vertical={false} />
                   <XAxis dataKey="day" stroke="#222" tick={{ fill: '#444', fontSize: 9 }} axisLine={false} tickLine={false} interval={1} />
                   <YAxis stroke="#222" tick={{ fill: '#444', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: '#ffffff05' }} />
+                  <Tooltip content={<ChartTooltip />} cursor={false} />
                   <Bar dataKey="screen" name="Horas" radius={[4, 4, 0, 0]} fill="#3b82f6" />
                 </BarChart>
               </ResponsiveContainer>

@@ -3,10 +3,10 @@ import {
   AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { getDaySamples, getDailySummaries, isNative, powerW, type DaySample, type DaySummary } from '../native/bridge';
+import { getDaySamples, getDailySummaries, isNative, type DaySample, type DaySummary } from '../native/bridge';
 import ChartTooltip from '../components/ChartTooltip';
 
-type Metric = 'level' | 'temperature' | 'voltage' | 'current' | 'power';
+type Metric = 'level' | 'temperature' | 'current';
 type PeriodMode = 'day' | 'week' | 'custom';
 
 interface MetricConfig {
@@ -21,9 +21,7 @@ interface MetricConfig {
 const METRICS: MetricConfig[] = [
   { key: 'level',       label: 'Nível',       unit: '%',  color: '#22c55e', domain: [0, 100],      format: v => `${v.toFixed(1)}%` },
   { key: 'temperature', label: 'Temperatura',  unit: '°C', color: '#f97316', domain: ['auto','auto'], format: v => `${v.toFixed(1)}°C` },
-  { key: 'voltage',     label: 'Tensão',       unit: 'mV', color: '#a855f7', domain: ['auto','auto'], format: v => `${Math.round(v)} mV` },
   { key: 'current',     label: 'Corrente',     unit: 'mA', color: '#3b82f6', domain: ['auto','auto'], format: v => `${Math.round(v)} mA` },
-  { key: 'power',       label: 'Potência',     unit: 'W',  color: '#eab308', domain: ['auto','auto'], format: v => `${v.toFixed(2)} W` },
 ];
 
 function downsample(points: DaySample[], maxPoints: number): DaySample[] {
@@ -292,7 +290,7 @@ const AnalyticsPage: React.FC = () => {
                   tickLine={false}
                   tickFormatter={v => primaryMetric.unit === '%' ? `${v}%` : `${Math.round(v)}`}
                 />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#333', strokeWidth: 1 }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
                 <Area
                   type="monotone"
                   dataKey={primaryMetric.key}
@@ -301,7 +299,6 @@ const AnalyticsPage: React.FC = () => {
                   fill={`url(#grad-${primaryMetric.key})`}
                   name={primaryMetric.label}
                   dot={false}
-                  activeDot={{ r: 4, fill: primaryMetric.color, strokeWidth: 0 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -325,7 +322,7 @@ const AnalyticsPage: React.FC = () => {
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#333', strokeWidth: 1 }} />
+                <Tooltip content={<ChartTooltip />} cursor={false} />
                 {activeList.map((m) => (
                   <Line
                     key={m.key}
@@ -336,7 +333,6 @@ const AnalyticsPage: React.FC = () => {
                     strokeWidth={1.5}
                     dot={false}
                     name={m.label}
-                    activeDot={{ r: 3, fill: m.color, strokeWidth: 0 }}
                   />
                 ))}
               </LineChart>

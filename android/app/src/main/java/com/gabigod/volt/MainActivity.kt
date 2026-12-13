@@ -3,16 +3,13 @@ package com.gabigod.volt
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AppOpsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.BatteryManager
 import android.os.Bundle
-import android.app.usage.UsageStatsManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 
@@ -87,25 +84,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getBatteryStatus(): String = BatteryStore.readNow(this@MainActivity).toString()
 
-        @Suppress("DEPRECATION")
+        /** Sessão atual: mAh total, %/min, tempo restante. */
         @JavascriptInterface
-        fun hasUsagePermission(): Boolean {
-            val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            val mode = ops.checkOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                android.os.Process.myUid(),
-                packageName,
-            )
-            return mode == AppOpsManager.MODE_ALLOWED
-        }
-
-        @JavascriptInterface
-        fun openUsageAccessSettings() {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (_: Exception) {
-            }
-        }
+        fun getCurrentSession(): String = BatteryStore.currentSession(this@MainActivity).toString()
 
         /** Histórico bruto de um dia (offset 0 = hoje), para os gráficos. */
         @JavascriptInterface
@@ -116,9 +97,7 @@ class MainActivity : Activity() {
                     put("ts", s.ts)
                     put("level", s.level)
                     put("temperature", s.temp)
-                    put("voltage", s.voltage)
                     put("current", s.current)   // mA, negativo = descarregando
-                    put("power", s.powerW())
                 })
             }
             return arr.toString()
@@ -137,43 +116,5 @@ class MainActivity : Activity() {
         /** Saúde estimada (ciclos, capacidade) a partir do histórico. */
         @JavascriptInterface
         fun getHealthInfo(): String = BatteryStore.healthInfo(this@MainActivity).toString()
-
-        @JavascriptInterface
-        fun getAppUsage(hours: Int): String {
-            if (!hasUsagePermission()) return "[]"
-            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-            val end = System.currentTimeMillis()
-            val start = end - hours.toLong() * 3600000L
-            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
-                ?: return "[]"
-            val perPkg = HashMap<String, Long>()
-            for (s in stats) {
-                if (s.totalTimeInForeground > 0) {
-                    perPkg[s.packageName] = (perPkg[s.packageName] ?: 0L) + s.totalTimeInForeground
-                }
-            }
-            val totalMin = perPkg.values.sum() / 60000.0
-            val pm = packageManager
-            val entries = perPkg.entries
-                .sortedByDescending { it.value }
-                .take(12)
-                .map { (pkg, ms) ->
-                    val minutes = ms / 60000.0
-                    val label = try {
-                        pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString()
-                    } catch (_: Exception) {
-                        pkg.substringAfterLast('.')
-                    }
-                    val pct = if (totalMin > 0) minutes / totalMin * 100.0 else 0.0
-                    org.json.JSONObject().apply {
-                        put("packageName", pkg)
-                        put("appName", label.replace("\"", "'"))
-                        put("foregroundMinutes", minutes.toInt())
-                        put("batteryPercent", Math.round(pct * 10) / 10.0)
-                        put("real", true)
-                    }
-                }
-            return org.json.JSONArray(entries).toString()
-        }
     }
 }
