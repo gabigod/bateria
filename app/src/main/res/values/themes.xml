@@ -20,10 +20,14 @@
     <style name="Widget.Volt.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="itemIconTint">@color/nav_item_color</item>
         <item name="itemTextColor">@color/nav_item_color</item>
-        <item name="itemActiveIndicatorColor">@color/nav_indicator</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Volt.NavIndicator</item>
         <item name="android:background">@drawable/nav_pill</item>
         <item name="itemTextAppearanceActive">@style/TextAppearance.Volt.NavLabel</item>
         <item name="itemTextAppearanceInactive">@style/TextAppearance.Volt.NavLabel</item>
+    </style>
+
+    <style name="Widget.Volt.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/nav_indicator</item>
     </style>
 
     <style name="TextAppearance.Volt.NavLabel" parent="TextAppearance.Material3.LabelMedium">
