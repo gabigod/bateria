@@ -16,12 +16,12 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preReleaseBuild UP-TO-DATE
-> Task :app:generateReleaseResValues
 > Task :app:dataBindingMergeDependencyArtifactsRelease
+> Task :app:generateReleaseResValues
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
-> Task :app:mergeReleaseResources
 > Task :app:parseReleaseLocalResources
+> Task :app:mergeReleaseResources
 > Task :app:checkReleaseAarMetadata
 > Task :app:dataBindingGenBaseClassesRelease
 > Task :app:mapReleaseSourceSetPaths
@@ -29,6 +29,7 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:extractDeepLinksRelease
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
 > Task :app:javaPreCompileRelease
 > Task :app:extractProguardFiles
 > Task :app:mergeReleaseJniLibFolders
@@ -36,32 +37,18 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:stripReleaseDebugSymbols NO-SOURCE
 > Task :app:extractReleaseNativeSymbolTables NO-SOURCE
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseResources
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseStartupProfile
-> Task :app:processReleaseResources
-> Task :app:mergeExtDexRelease
-> Task :app:mergeReleaseArtProfile
-> Task :app:mergeReleaseShaders
-> Task :app:compileReleaseShaders NO-SOURCE
-> Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets
-> Task :app:compressReleaseAssets
-> Task :app:extractReleaseVersionControlInfo
-> Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
-> Task :app:optimizeReleaseResources
 
 > Task :app:compileReleaseKotlin FAILED
-e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/DischargeFragment.kt:164:74 Unresolved reference 'cycles'.
-e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/HealthFragment.kt:153:27 Unresolved reference 'cycles'.
-e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/HistoryFragment.kt:56:33 'return' is prohibited here.
-e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/HistoryFragment.kt:112:59 Unresolved reference 'deltaPct'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797128446780.json
+e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/VoltApp.kt:25:19 Unresolved reference 'uncaughtExceptionHandler'.
+e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/StatBarView.kt:76:13 Unresolved reference 'gradientOrientation'.
+e: file:///home/runner/work/bateria/bateria/app/src/main/java/com/gabigod/voltbattery/ui/StatBarView.kt:88:13 Unresolved reference 'gradientOrientation'.
+
+> Task :app:mergeExtDexRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797176587583.json
 
 FAILURE: Build failed with an exception.
 
@@ -265,5 +252,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 1m 17s
-35 actionable tasks: 35 executed
+BUILD FAILED in 1m 23s
+24 actionable tasks: 24 executed
