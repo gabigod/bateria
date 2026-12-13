@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { getAllSummaries } from '../data/batteryData';
+import React, { useState, useEffect } from 'react';
+import { getDailySummaries, isNative, type DaySummary } from '../native/bridge';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, Cell,
@@ -8,7 +8,14 @@ import ChartTooltip from '../components/ChartTooltip';
 
 const HistoryPage: React.FC = () => {
   const [view, setView] = useState<'list' | 'chart'>('list');
-  const summaries = getAllSummaries();
+  const [summaries, setSummaries] = useState<DaySummary[]>([]);
+
+  useEffect(() => {
+    const load = () => setSummaries(getDailySummaries(30));
+    load();
+    const i = setInterval(load, 60_000);
+    return () => clearInterval(i);
+  }, []);
 
   const drainData = summaries.slice(0, 14).reverse().map(s => ({
     day: s.label,
@@ -24,25 +31,14 @@ const HistoryPage: React.FC = () => {
     min: s.minTemp,
   }));
 
-  const alerts = [
-    { type: 'danger', icon: '🌡️', title: 'Temperatura crítica', desc: 'Ontem 15:32 — 42.3°C durante uso intenso' },
-    { type: 'warn',   icon: '⚡', title: 'Carregamento lento', desc: '3 dias atrás — Carregador pode não suportar fast charge' },
-    { type: 'info',   icon: '🔋', title: 'Bateria abaixo de 5%', desc: '4 dias atrás — Evite descargas completas' },
-    { type: 'warn',   icon: '🌡️', title: 'Alta temperatura durante carga', desc: '5 dias atrás — 40.1°C ao carregar com PD 25W' },
-  ];
-
-  const alertColors: Record<string, { bg: string; border: string; text: string }> = {
-    danger: { bg: '#ef444410', border: '#ef444430', text: '#ef4444' },
-    warn:   { bg: '#f9731610', border: '#f9731630', text: '#f97316' },
-    info:   { bg: '#3b82f610', border: '#3b82f630', text: '#3b82f6' },
-  };
-
   return (
-    <div className="pb-24">
+    <div className="pb-28">
       <div className="px-4 pt-6 pb-4 flex items-center justify-between">
         <div>
           <h1 className="text-white text-xl font-bold tracking-tight">Histórico</h1>
-          <p className="text-[#444] text-sm mt-0.5">30 dias de dados</p>
+          <p className="text-[#444] text-sm mt-0.5">
+            {summaries.length > 0 ? `${summaries.length} dias monitorados` : 'Aguardando dados'}
+          </p>
         </div>
         <div className="flex gap-1 bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-1">
           {(['list', 'chart'] as const).map(v => (
@@ -61,23 +57,42 @@ const HistoryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Stat summary cards */}
+      {/* Stat summary cards — médias reais dos dias monitorados */}
       <div className="px-4 mb-4 grid grid-cols-2 gap-3">
-        {[
-          { label: 'Tempo de tela médio', value: '4h 42min', sub: '↓ 12% vs anterior', color: '#22c55e' },
-          { label: 'Descarga média/dia', value: '71%', sub: '↑ 5% vs anterior', color: '#ef4444' },
-          { label: 'Carregamentos/dia', value: '2.0×', sub: 'Média semanal', color: '#eab308' },
-          { label: 'Temperatura média', value: '34.2°C', sub: 'Moderada', color: '#f97316' },
-        ].map(item => (
-          <div key={item.label} className="bg-[#060606] border border-[#111] rounded-2xl p-4">
-            <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">{item.label}</div>
-            <div className="text-xl font-bold" style={{ color: item.color }}>{item.value}</div>
-            <div className="text-[#333] text-xs mt-1">{item.sub}</div>
-          </div>
-        ))}
+        {(() => {
+          const n = summaries.length || 1;
+          const avg = (f: (s: DaySummary) => number) => summaries.reduce((a, s) => a + f(s), 0) / n;
+          const avgScreen = avg(s => s.screenTime);
+          const avgDrain = avg(s => s.totalDrain);
+          const avgCharges = avg(s => s.charges);
+          const avgTemp = avg(s => s.avgTemp);
+          const items = [
+            { label: 'Tempo de tela médio', value: `${avgScreen.toFixed(1)}h`, sub: summaries.length > 0 ? `${n} ${n === 1 ? "dia" : "dias"}` : "sem dados", color: '#22c55e' },
+            { label: 'Descarga média/dia', value: `${avgDrain.toFixed(0)}%`, sub: `máx ${Math.max(...summaries.map(s => s.totalDrain), 0).toFixed(0)}%`, color: '#ef4444' },
+            { label: 'Ciclos/dia', value: avgCharges.toFixed(1), sub: 'sessões de carga', color: '#eab308' },
+            { label: 'Temperatura média', value: `${avgTemp.toFixed(1)}°C`, sub: 'média do período', color: '#f97316' },
+          ];
+          return items.map(item => (
+            <div key={item.label} className="bg-[#060606] border border-[#111] rounded-2xl p-4">
+              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">{item.label}</div>
+              <div className="text-xl font-bold" style={{ color: item.color }}>{item.value}</div>
+              <div className="text-[#333] text-xs mt-1">{item.sub}</div>
+            </div>
+          ));
+        })()}
       </div>
 
-      {view === 'chart' ? (
+      {summaries.length === 0 ? (
+        <div className="px-4 mb-4">
+          <div className="bg-[#060606] border border-[#111] rounded-2xl p-6 text-center">
+            <p className="text-[#888] text-sm">Nenhum dia monitorado ainda.</p>
+            <p className="text-[#333] text-xs mt-2">
+              O app registra amostras da bateria a cada minuto, mesmo fechado.
+              Volte depois de um tempo de uso para ver o histórico.
+            </p>
+          </div>
+        </div>
+      ) : view === 'chart' ? (
         <>
           {/* Drain bar chart */}
           <div className="px-4 mb-4">
@@ -102,7 +117,7 @@ const HistoryPage: React.FC = () => {
           {/* Temperature 14 days */}
           <div className="px-4 mb-4">
             <div className="bg-[#060606] border border-[#111] rounded-2xl p-5">
-              <div className="text-[#555] text-xs uppercase tracking-widest mb-4">Temperatura — 14 dias</div>
+              <div className="text-[#555] text-xs uppercase tracking-widest mb-4">Temperatura — últimos dias</div>
               <ResponsiveContainer width="100%" height={180}>
                 <AreaChart data={tempData} margin={{ left: -10, right: 10 }}>
                   <defs>
@@ -147,7 +162,7 @@ const HistoryPage: React.FC = () => {
                 <span className="text-[#555] text-xs uppercase tracking-widest">Resumo diário</span>
               </div>
               <div className="divide-y divide-[#080808]">
-                {summaries.slice(0, 20).map((s, i) => (
+                {summaries.slice(0, 30).map((s, i) => (
                   <div key={i} className="px-5 py-3.5">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-white text-sm font-semibold">{s.label}</span>
@@ -177,7 +192,7 @@ const HistoryPage: React.FC = () => {
                         className="h-full rounded-full"
                         style={{
                           marginLeft: `${s.minLevel}%`,
-                          width: `${s.maxLevel - s.minLevel}%`,
+                          width: `${Math.max(0, s.maxLevel - s.minLevel)}%`,
                           backgroundColor: '#22c55e',
                           opacity: 0.6,
                         }}
@@ -190,33 +205,6 @@ const HistoryPage: React.FC = () => {
           </div>
         </>
       )}
-
-      {/* Alerts */}
-      <div className="px-4 mb-4">
-        <div className="bg-[#060606] border border-[#111] rounded-2xl overflow-hidden">
-          <div className="px-5 pt-4 pb-3 border-b border-[#0d0d0d]">
-            <span className="text-[#555] text-xs uppercase tracking-widest">Alertas</span>
-          </div>
-          <div className="p-4 space-y-3">
-            {alerts.map((a, i) => {
-              const c = alertColors[a.type];
-              return (
-                <div
-                  key={i}
-                  className="flex items-start gap-3 rounded-xl p-3 border"
-                  style={{ background: c.bg, borderColor: c.border }}
-                >
-                  <span className="text-lg flex-shrink-0">{a.icon}</span>
-                  <div>
-                    <div className="text-sm font-semibold" style={{ color: c.text }}>{a.title}</div>
-                    <div className="text-[#444] text-xs mt-0.5">{a.desc}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

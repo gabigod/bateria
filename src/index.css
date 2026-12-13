@@ -14,7 +14,8 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  overscroll-behavior: none;
+  /* NOTA: overscroll-behavior: none removido — em WebViews antigas ele
+     desativa o scroll de toque da página inteira. */
 }
 
 /* Pure AMOLED scrollbar */

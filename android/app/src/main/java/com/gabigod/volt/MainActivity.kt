@@ -1,15 +1,16 @@
 package com.gabigod.volt
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AppOpsManager
-import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.BatteryManager
-import android.os.Bundle
-import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 
@@ -27,8 +28,52 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             allowFileAccess = true
         }
+        webView.isVerticalScrollBarEnabled = true
+        webView.scrollBarStyle = WebView.SCROLLBARS_INSIDE_OVERLAY
         webView.addJavascriptInterface(Bridge(), "AndroidBridge")
         webView.loadUrl("file:///android_asset/index.html")
+
+        // Notificação persistente + amostragem de bateria em segundo plano
+        startMonitorService()
+        askNotificationPermissionIfNeeded()
+
+        // Amostra imediata + reflete mudanças de estado da bateria no armazenamento
+        BatteryStore.recordSample(this)
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        // mantém o service vivo (monitoração contínua mesmo com app fechado)
+        super.onDestroy()
+    }
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            BatteryStore.recordSample(context)
+        }
+    }
+
+    private fun startMonitorService() {
+        try {
+            val svc = Intent(this, BatteryMonitorService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(svc)
+            } else {
+                startService(svc)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun askNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2001)
+            }
+        }
     }
 
     override fun onBackPressed() {
@@ -38,22 +83,7 @@ class MainActivity : Activity() {
     inner class Bridge {
 
         @JavascriptInterface
-        fun getBatteryStatus(): String {
-            val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-            val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            val current = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-            val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                    status == BatteryManager.BATTERY_STATUS_FULL
-            val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
-            val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
-            val tempC = tempTenths / 10.0
-            return "{\"level\":$level,\"charging\":$charging," +
-                    "\"currentMicroAmps\":$current," +
-                    "\"temperatureC\":$tempC," +
-                    "\"voltageMilliVolts\":$voltage}"
-        }
+        fun getBatteryStatus(): String = BatteryStore.readNow(this@MainActivity).toString()
 
         @Suppress("DEPRECATION")
         @JavascriptInterface
@@ -70,15 +100,46 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun openUsageAccessSettings() {
             try {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
             } catch (_: Exception) {
             }
         }
 
+        /** Histórico bruto de um dia (offset 0 = hoje), para os gráficos. */
+        @JavascriptInterface
+        fun getDaySamples(offset: Int): String {
+            val arr = org.json.JSONArray()
+            for (s in BatteryStore.samplesForDay(this@MainActivity, offset)) {
+                arr.put(org.json.JSONObject().apply {
+                    put("ts", s.ts)
+                    put("level", s.level)
+                    put("temperature", s.temp)
+                    put("voltage", s.voltage)
+                    put("current", s.current)   // mA, negativo = descarregando
+                    put("power", s.powerW())
+                })
+            }
+            return arr.toString()
+        }
+
+        /** Totais por dia (últimos N dias) para a aba Histórico. */
+        @JavascriptInterface
+        fun getDailySummaries(days: Int): String =
+            BatteryStore.dailySummaries(this@MainActivity, days).toString()
+
+        /** Sessões de carregamento reais derivadas das amostras. */
+        @JavascriptInterface
+        fun getChargingSessions(maxSessions: Int): String =
+            BatteryStore.chargingSessions(this@MainActivity, maxSessions).toString()
+
+        /** Saúde estimada (ciclos, capacidade) a partir do histórico. */
+        @JavascriptInterface
+        fun getHealthInfo(): String = BatteryStore.healthInfo(this@MainActivity).toString()
+
         @JavascriptInterface
         fun getAppUsage(hours: Int): String {
             if (!hasUsagePermission()) return "[]"
-            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val end = System.currentTimeMillis()
             val start = end - hours.toLong() * 3600000L
             val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
@@ -102,13 +163,15 @@ class MainActivity : Activity() {
                         pkg.substringAfterLast('.')
                     }
                     val pct = if (totalMin > 0) minutes / totalMin * 100.0 else 0.0
-                    "{\"packageName\":\"$pkg\"," +
-                            "\"appName\":\"${label.replace("\"", "'")}\"," +
-                            "\"foregroundMinutes\":${minutes.toInt()}," +
-                            "\"batteryPercent\":${"%.1f".format(pct)}," +
-                            "\"real\":true}"
+                    org.json.JSONObject().apply {
+                        put("packageName", pkg)
+                        put("appName", label.replace("\"", "'"))
+                        put("foregroundMinutes", minutes.toInt())
+                        put("batteryPercent", Math.round(pct * 10) / 10.0)
+                        put("real", true)
+                    }
                 }
-            return "[" + entries.joinToString(",") + "]"
+            return org.json.JSONArray(entries).toString()
         }
     }
 }

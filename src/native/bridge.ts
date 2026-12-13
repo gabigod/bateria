@@ -1,12 +1,13 @@
-// Ponte com o código nativo Android (NativeBridge injetado como window.AndroidBridge).
-// No navegador/fora do APK usa fallbacks (Battery Status API + dados simulados).
+// Ponte com o código nativo Android (AndroidBridge injetado como window.AndroidBridge).
+// Fora do APK (navegador) usa fallbacks com dados simulados claramente marcados.
 
 export interface BatteryStatus {
-  level: number;          // 0..100
+  level: number;              // 0..100
   charging: boolean;
-  currentMicroAmps: number;  // sinal negativo = descarregando
+  currentMilliAmps: number;   // NEGATIVO = descarregando, POSITIVO = carregando
   temperatureC: number;
   voltageMilliVolts: number;
+  powerW: number;             // mesmo sinal da corrente (−W = saindo da bateria)
   real: boolean;
 }
 
@@ -14,38 +15,85 @@ export interface AppUsageEntry {
   packageName: string;
   appName: string;
   foregroundMinutes: number;
-  batteryPercent: number;   // % estimado do consumo (modelo de tela ligada)
+  batteryPercent: number;
   real: boolean;
   color?: string;
+}
+
+export interface DaySample {
+  timestamp: number;
+  time: string;
+  level: number;
+  temperature: number;
+  voltage: number;
+  current: number;   // mA, negativo = descarregando
+  power: number;     // W, mesmo sinal
+}
+
+export interface DaySummary {
+  date: string;
+  label: string;
+  avgTemp: number;
+  maxTemp: number;
+  minTemp: number;
+  avgLevel: number;
+  minLevel: number;
+  maxLevel: number;
+  avgCurrent: number;
+  avgVoltage: number;
+  totalDrain: number;
+  screenTime: number;
+  charges: number;
+  cycleCount: number;
+  real: boolean;
+}
+
+export interface ChargingSession {
+  id: string;
+  date: string;
+  startLevel: number;
+  endLevel: number;
+  durationMin: number;
+  speed: string;
+  chargerType: string;
+  energyAddedMah: number;
+  maxTemp: number;
+  avgCurrent: number;
+  real: boolean;
+}
+
+export interface HealthInfo {
+  cycleCount: number;
+  healthPercent: number;
+  designCapacity: number;
+  estimatedCapacity: number;
+  real: boolean;
 }
 
 declare global {
   interface Window {
     AndroidBridge?: {
       getBatteryStatus(): string;
-      getAppUsage(hours: number): string;
       hasUsagePermission(): boolean;
       openUsageAccessSettings(): void;
+      getDaySamples(offset: number): string;
+      getDailySummaries(days: number): string;
+      getChargingSessions(maxSessions: number): string;
+      getHealthInfo(): string;
+      getAppUsage(hours: number): string;
     };
   }
 }
 
-const isNative = () => typeof window !== 'undefined' && !!window.AndroidBridge;
+export const isNative = () => typeof window !== 'undefined' && !!window.AndroidBridge;
 
-// ---- Bateria ----
+/** Potência com o MESMO sinal da corrente: corrente negativa => W negativo. */
+export const powerW = (currentMa: number, voltageMv: number) =>
+  (currentMa * voltageMv) / 1_000_000;
 
-export const hasNativeBridge = isNative;
-export const hasUsagePermission = () => isNative() && window.AndroidBridge!.hasUsagePermission();
-export const openUsageAccessSettings = () => {
-  if (isNative()) window.AndroidBridge!.openUsageAccessSettings();
-};
+// ---- Bateria (instantâneo) ----
 
-// Fallback: Battery Status API do Chrome/WebView
-type BatteryManagerLike = {
-  level: number;
-  charging: boolean;
-  addEventListener(type: string, cb: () => void): void;
-};
+type BatteryManagerLike = { level: number; charging: boolean };
 
 let webBattery: BatteryManagerLike | null = null;
 async function getWebBattery(): Promise<BatteryManagerLike | null> {
@@ -64,12 +112,15 @@ export async function getBatteryStatus(): Promise<BatteryStatus> {
   if (isNative()) {
     try {
       const s = JSON.parse(window.AndroidBridge!.getBatteryStatus());
+      const currentMa = Number(s.currentMilliAmps) || 0;
+      const voltageMv = Number(s.voltageMilliVolts) || 0;
       return {
-        level: s.level,
+        level: Math.round(Number(s.level) || 0),
         charging: !!s.charging,
-        currentMicroAmps: s.currentMicroAmps ?? 0,
-        temperatureC: s.temperatureC ?? 0,
-        voltageMilliVolts: s.voltageMilliVolts ?? 0,
+        currentMilliAmps: currentMa,
+        temperatureC: Number(s.temperatureC) || 0,
+        voltageMilliVolts: voltageMv,
+        powerW: powerW(currentMa, voltageMv),
         real: true,
       };
     } catch { /* cai para o fallback */ }
@@ -80,20 +131,22 @@ export async function getBatteryStatus(): Promise<BatteryStatus> {
     return {
       level: Math.round(b.level * 100),
       charging: b.charging,
-      currentMicroAmps: 0,
+      currentMilliAmps: 0,
       temperatureC: 0,
       voltageMilliVolts: 0,
+      powerW: 0,
       real: false,
     };
   }
 
-  // Último recurso: valores simulados coerentes
+  // Navegador sem API: demo coerente (negativo = descarregando)
   return {
     level: 56,
     charging: false,
-    currentMicroAmps: -432000,
+    currentMilliAmps: -432,
     temperatureC: 33.5,
     voltageMilliVolts: 3912,
+    powerW: -1.69,
     real: false,
   };
 }
@@ -122,6 +175,91 @@ export function getAppUsage(hours = 24): AppUsageEntry[] {
     } catch { /* cai para demo */ }
   }
   return DEMO_APP_USAGE.map((e, i) => ({ ...e, color: USAGE_COLORS[i % USAGE_COLORS.length] }));
+}
+
+// ---- Permissão de uso ----
+
+export const hasUsagePermission = () => isNative() && window.AndroidBridge!.hasUsagePermission();
+export const openUsageAccessSettings = () => {
+  if (isNative()) window.AndroidBridge!.openUsageAccessSettings();
+};
+
+/**
+ * Aguarda a permissão de estatísticas de uso ser concedida.
+ * Retorna true se concedida, false se `timeoutMs` expirar sem mudança.
+ */
+export function waitForUsagePermission(timeoutMs = 90_000): Promise<boolean> {
+  if (!isNative() || hasUsagePermission()) return Promise.resolve(hasUsagePermission());
+  return new Promise(resolve => {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (hasUsagePermission()) {
+        clearInterval(timer);
+        resolve(true);
+      } else if (Date.now() - t0 > timeoutMs) {
+        clearInterval(timer);
+        resolve(false);
+      }
+    }, 1000);
+  });
+}
+
+// ---- Histórico real (APK) ----
+
+const pad2 = (n: number) => n.toString().padStart(2, '0');
+const timeOf = (ts: number) => {
+  const d = new Date(ts);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+
+export function getDaySamples(offset: number): DaySample[] {
+  if (isNative()) {
+    try {
+      const raw = JSON.parse(window.AndroidBridge!.getDaySamples(offset)) as Array<
+        { ts: number; level: number; temperature: number; voltage: number; current: number; power?: number }
+      >;
+      return raw.map(s => ({
+        timestamp: s.ts,
+        time: timeOf(s.ts),
+        level: s.level,
+        temperature: s.temperature,
+        voltage: s.voltage,
+        current: s.current,
+        power: s.power ?? powerW(s.current, s.voltage),
+      }));
+    } catch { /* fallback */ }
+  }
+  return [];
+}
+
+export function getDailySummaries(days = 30): DaySummary[] {
+  if (isNative()) {
+    try {
+      const list = JSON.parse(window.AndroidBridge!.getDailySummaries(days)) as DaySummary[];
+      return list.map(s => ({ ...s, real: true }));
+    } catch { /* fallback */ }
+  }
+  return [];
+}
+
+export function getChargingSessions(max = 10): ChargingSession[] {
+  if (isNative()) {
+    try {
+      const list = JSON.parse(window.AndroidBridge!.getChargingSessions(max)) as ChargingSession[];
+      return list.map(s => ({ ...s, real: true }));
+    } catch { /* fallback */ }
+  }
+  return [];
+}
+
+export function getHealthInfo(): HealthInfo | null {
+  if (isNative()) {
+    try {
+      const h = JSON.parse(window.AndroidBridge!.getHealthInfo()) as HealthInfo;
+      return { ...h, real: true };
+    } catch { /* fallback */ }
+  }
+  return null;
 }
 
 // Utilidades de cor dinâmica (verde -> amarelo -> vermelho)

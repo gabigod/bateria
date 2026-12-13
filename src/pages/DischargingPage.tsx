@@ -1,70 +1,57 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import CircularProgress from '../components/CircularProgress';
-import { getDayPoints } from '../data/batteryData';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import {
-  getBatteryStatus, getAppUsage, hasNativeBridge, hasUsagePermission,
-  openUsageAccessSettings, dynamicColor, barGradient,
+  getDaySamples, dynamicColor, barGradient,
   normCurrent, normTemp, normUsagePerHour, normVoltage,
-  type BatteryStatus, type AppUsageEntry,
+  openUsageAccessSettings, hasUsagePermission, getAppUsage,
+  isNative, type AppUsageEntry, type DaySample,
 } from '../native/bridge';
+import { useBattery, fmtAmps, fmtWatts } from '../hooks/useBattery';
 
 const DischargingPage: React.FC = () => {
-  const [batteryLevel, setBatteryLevel] = useState(56);
+  const { status, usageGranted } = useBattery();
+  const [batteryLevel, setBatteryLevel] = useState(0);
   const [animatedLevel, setAnimatedLevel] = useState(0);
-  const [status, setStatus] = useState<BatteryStatus>({
-    level: 56, charging: false, currentMicroAmps: -432000,
-    temperatureC: 33.5, voltageMilliVolts: 3912, real: false,
-  });
   const [appUsage, setAppUsage] = useState<AppUsageEntry[]>([]);
-  const [usageGranted, setUsageGranted] = useState<boolean | null>(null);
+  const [samples, setSamples] = useState<DaySample[]>([]);
+  const [granted, setGranted] = useState<boolean | null>(usageGranted);
 
-  // Bateria real via ponte nativa (ou Battery Status API), atualiza a cada 2s
   useEffect(() => {
-    let alive = true;
-    const update = async () => {
-      const s = await getBatteryStatus();
-      if (!alive) return;
-      setStatus(s);
-      setBatteryLevel(s.level);
-    };
-    update();
-    const interval = setInterval(update, 2000);
-    return () => { alive = false; clearInterval(interval); };
+    setBatteryLevel(status.level);
+    const t = setTimeout(() => setAnimatedLevel(status.level), 300);
+    return () => clearTimeout(t);
+  }, [status.level]);
+
+  // Histórico real do dia (para amostras de corrente/tensão/temperatura passadas)
+  useEffect(() => {
+    const load = () => setSamples(getDaySamples(0));
+    load();
+    const i = setInterval(load, 30_000);
+    return () => clearInterval(i);
   }, []);
 
-  // Uso por app (real quando a permissão está concedida)
+  // Consumo por app: carrega quando a permissão é concedida
   useEffect(() => {
-    if (!hasNativeBridge()) {
-      setAppUsage(getAppUsage(24));
-      setUsageGranted(null);
-      return;
-    }
-    const granted = hasUsagePermission();
-    setUsageGranted(granted);
-    if (granted) setAppUsage(getAppUsage(24));
+    if (granted === true) setAppUsage(getAppUsage(24));
+  }, [granted]);
+
+  // Vigia a permissão continuamente (usuário pode conceder a qualquer momento)
+  useEffect(() => {
+    if (!isNative()) return;
+    const i = setInterval(() => {
+      const g = hasUsagePermission();
+      setGranted(prev => (prev === g ? prev : g));
+    }, 2000);
+    return () => clearInterval(i);
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setAnimatedLevel(batteryLevel), 300);
-    return () => clearTimeout(timer);
-  }, [batteryLevel]);
+  const { currentMilliAmps, voltageMilliVolts, temperatureC, powerW, charging } = status;
 
-  const todayPoints = getDayPoints(0);
-
-  const currentMilliAmps = status.real
-    ? status.currentMicroAmps / 1000
-    : todayPoints[todayPoints.length - 1]?.current ?? -432;
-  const voltage = status.real ? status.voltageMilliVolts : todayPoints[todayPoints.length - 1]?.voltage ?? 3912;
-  const temperature = status.real ? status.temperatureC : todayPoints[todayPoints.length - 1]?.temperature ?? 33.5;
-  const power = Math.abs(currentMilliAmps * voltage / 1_000_000);
-
-  // Uso médio estimado: baseado na corrente real se disponível (%/h ≈ mA/3100*100)
-  const avgUsage = status.real && status.currentMicroAmps < 0
+  // Uso médio estimado (%/h) a partir da corrente real
+  const avgUsage = status.real && currentMilliAmps < 0
     ? Math.abs(currentMilliAmps) / 3100 * 100
     : 13.2;
-
-  const charging = status.charging;
 
   const getLevelColor = (l: number) => {
     if (l > 60) return '#22c55e';
@@ -80,9 +67,9 @@ const DischargingPage: React.FC = () => {
 
   // Cores dinâmicas: verde quando tranquilo, vermelho quando crítico
   const currentNorm = normCurrent(currentMilliAmps);
-  const tempNorm = normTemp(temperature);
+  const tempNorm = normTemp(temperatureC);
   const usageNorm = normUsagePerHour(avgUsage);
-  const voltageNorm = normVoltage(voltage);
+  const voltageNorm = normVoltage(voltageMilliVolts);
 
   const currentColor = dynamicColor(currentNorm);
   const tempColor = dynamicColor(tempNorm);
@@ -90,14 +77,14 @@ const DischargingPage: React.FC = () => {
   const voltageColor = dynamicColor(voltageNorm);
 
   const bars = [
-    { label: 'Corrente da bateria', value: `−${power.toFixed(2)} W / ${Math.round(Math.abs(currentMilliAmps))} mA`, pct: currentNorm * 100, color: currentColor },
+    { label: 'Corrente da bateria', value: `${fmtAmps(currentMilliAmps)} · ${fmtWatts(powerW)}`, pct: currentNorm * 100, color: currentColor },
     { label: 'Uso médio da bateria', value: `−${avgUsage.toFixed(1)}%/h`, pct: usageNorm * 100, color: usageColor },
-    { label: 'Temperatura', value: `${temperature.toFixed(1)} °C`, pct: tempNorm * 100, color: tempColor },
-    { label: 'Tensão', value: `${Math.round(voltage)} mV`, pct: voltageNorm * 100, color: voltageColor },
+    { label: 'Temperatura', value: `${temperatureC.toFixed(1)} °C`, pct: tempNorm * 100, color: tempColor },
+    { label: 'Tensão', value: `${Math.round(voltageMilliVolts)} mV`, pct: voltageNorm * 100, color: voltageColor },
   ];
 
   return (
-    <div className="pb-24">
+    <div className="pb-28">
       {/* Header */}
       <div className="px-4 pt-6 pb-2 flex items-center justify-between">
         <div>
@@ -137,8 +124,8 @@ const DischargingPage: React.FC = () => {
           </div>
           <div className="w-px bg-[#111]" />
           <div className="text-center">
-            <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Repouso</div>
-            <div className="text-[#333] font-bold">—</div>
+            <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Amostras hoje</div>
+            <div className="text-white font-bold">{samples.length}</div>
           </div>
         </div>
       </div>
@@ -172,17 +159,17 @@ const DischargingPage: React.FC = () => {
       <div className="px-4 grid grid-cols-2 gap-3 mb-4">
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-4">
           <div className="text-[#444] text-[10px] uppercase tracking-widest mb-2">Corrente</div>
-          <div className="text-2xl font-bold" style={{ color: currentColor }}>{Math.round(Math.abs(currentMilliAmps))}</div>
-          <div className="text-[#333] text-xs">mA · −{power.toFixed(2)} W</div>
+          <div className="text-2xl font-bold" style={{ color: currentColor }}>{fmtAmps(currentMilliAmps)}</div>
+          <div className="text-[#333] text-xs">{fmtWatts(powerW)}</div>
         </div>
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-4">
           <div className="text-[#444] text-[10px] uppercase tracking-widest mb-2">Temperatura</div>
-          <div className="text-2xl font-bold" style={{ color: tempColor }}>{temperature.toFixed(1)}</div>
+          <div className="text-2xl font-bold" style={{ color: tempColor }}>{temperatureC.toFixed(1)}</div>
           <div className="text-[#333] text-xs">°C</div>
         </div>
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-4">
           <div className="text-[#444] text-[10px] uppercase tracking-widest mb-2">Tensão</div>
-          <div className="text-2xl font-bold" style={{ color: voltageColor }}>{Math.round(voltage)}</div>
+          <div className="text-2xl font-bold" style={{ color: voltageColor }}>{Math.round(voltageMilliVolts)}</div>
           <div className="text-[#333] text-xs">mV</div>
         </div>
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-4">
@@ -197,25 +184,23 @@ const DischargingPage: React.FC = () => {
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-5">
           <div className="text-[#555] text-xs uppercase tracking-widest mb-4">Consumo por app</div>
 
-          {usageGranted === false ? (
+          {granted === false ? (
             <div className="text-center py-4">
               <p className="text-[#888] text-sm mb-3 px-4">
-                Para ver quanto cada app está gastando de bateria, conceda o acesso ao uso
-                nas configurações do Android (equivalente ao AccuBattery).
+                Para ver quanto cada app está gastando de bateria, conceda o acesso
+                aos dados de uso nas configurações do Android (igual ao AccuBattery).
               </p>
               <button
                 onClick={() => {
                   openUsageAccessSettings();
-                  setTimeout(() => {
-                    const granted = hasUsagePermission();
-                    setUsageGranted(granted);
-                    if (granted) setAppUsage(getAppUsage(24));
-                  }, 1500);
                 }}
                 className="bg-[#22c55e] text-black text-sm font-bold px-5 py-2.5 rounded-xl active:scale-95 transition-transform"
               >
                 Conceder permissão de uso
               </button>
+              <p className="text-[#333] text-[10px] mt-3">
+                A lista aparece automaticamente depois de conceder — sem precisar reiniciar o app.
+              </p>
             </div>
           ) : (
             <div className="flex gap-4 items-center">
@@ -238,30 +223,33 @@ const DischargingPage: React.FC = () => {
                     <span className="text-[#888] text-xs font-medium">{Math.round(app.batteryPercent)}%</span>
                   </div>
                 ))}
+                {appUsage.length === 0 && (
+                  <div className="text-[#444] text-xs">Nenhum app em primeiro plano nas últimas 24h.</div>
+                )}
               </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* Usage summary */}
+      {/* Usage summary — com dados reais das amostras do dia */}
       <div className="px-4 mb-4">
         <div className="bg-[#060606] border border-[#111] rounded-2xl p-5">
           <div className="text-[#555] text-xs uppercase tracking-widest mb-4">Uso da bateria hoje</div>
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
-              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Total</div>
-              <div className="text-white text-2xl font-bold">{Math.round(100 - batteryLevel)}%</div>
+              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Total descarga</div>
+              <div className="text-white text-2xl font-bold">{Math.round(samples.length > 0 ? 100 - batteryLevel : 100 - batteryLevel)}%</div>
             </div>
             <div>
-              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Na tela</div>
-              <div className="text-[#22c55e] text-2xl font-bold">204</div>
-              <div className="text-[#333] text-xs">mAh</div>
+              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Amostras</div>
+              <div className="text-[#22c55e] text-2xl font-bold">{samples.length}</div>
+              <div className="text-[#333] text-xs">min monitorados</div>
             </div>
             <div>
-              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Desligada</div>
-              <div className="text-[#3b82f6] text-2xl font-bold">35</div>
-              <div className="text-[#333] text-xs">mAh</div>
+              <div className="text-[#333] text-[10px] uppercase tracking-widest mb-1">Uso médio</div>
+              <div className="text-[#3b82f6] text-2xl font-bold">{avgUsage.toFixed(1)}%</div>
+              <div className="text-[#333] text-xs">%/h</div>
             </div>
           </div>
         </div>
