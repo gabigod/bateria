@@ -161,7 +161,7 @@ class DischargeFragment : Fragment() {
             else -> "Ruim"
         }
         b.hpDesc.text = if (hp > 0f) {
-            "${Fmt.mah(s.fullMah)} de ${Fmt.mah(design.toFloat())} · ${s.cycles} ciclos"
+            "${Fmt.mah(s.fullMah)} de ${Fmt.mah(design.toFloat())} · ${s.cycleCount} ciclos"
         } else {
             "Capacidade cheia estimada após algumas descargas"
         }

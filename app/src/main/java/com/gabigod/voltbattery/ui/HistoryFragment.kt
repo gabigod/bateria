@@ -53,11 +53,13 @@ class HistoryFragment : Fragment() {
 
         // Gráfico detalhado (%/mA/°C) — callback antes para as stats iniciais.
         b.dcChart.onRangeChange = { period, mn, mx, avg ->
-            val c = _binding ?: return@onRangeChange
-            c.dcPeriod.text = "Período\n$period"
-            c.dcMin.text = "Mín\n$mn"
-            c.dcMax.text = "Máx\n$mx"
-            c.dcAvg.text = "Média\n$avg"
+            val c = _binding
+            if (c != null) {
+                c.dcPeriod.text = "Período\n$period"
+                c.dcMin.text = "Mín\n$mn"
+                c.dcMax.text = "Máx\n$mx"
+                c.dcAvg.text = "Média\n$avg"
+            }
         }
         b.dcChart.setSamples(db.metricSamplesSince(since))
 
@@ -105,11 +107,13 @@ class HistoryFragment : Fragment() {
             val csv = buildString {
                 appendLine("tipo;inicio;fim;duracao;mAh;delta%;tela_on_mAh;tela_off_mAh;temp_max_C")
                 for (s in sessions) {
-                    val tipo = if (s.type == SessionStats.TYPE_DISCHARGE) "descarga" else "carga"
+                    val descarga = s.type == SessionStats.TYPE_DISCHARGE
+                    val tipo = if (descarga) "descarga" else "carga"
+                    val delta = if (descarga) s.startLevel - s.endLevel else s.endLevel - s.startLevel
                     appendLine(
                         "$tipo;${fmtDate.format(java.util.Date(s.startTs))};" +
                             "${fmtDate.format(java.util.Date(s.endTs))};" +
-                            "${s.durationMs};${s.mah};${s.deltaPct};" +
+                            "${s.durationMs};${s.mah};${delta};" +
                             "${s.screenOnMah};${s.screenOffMah};${s.maxTempC}"
                     )
                 }

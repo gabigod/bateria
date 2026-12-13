@@ -150,7 +150,7 @@ class HealthFragment : Fragment() {
         val b = _binding ?: return
         val db = (requireActivity().application as VoltApp).db
         val snap = BatteryLive.snap
-        val cycles = snap.cycles
+        val cycles = snap.cycleCount
 
         // Ciclos
         b.cycValue.text = if (cycles >= 0) "$cycles" else "—"
