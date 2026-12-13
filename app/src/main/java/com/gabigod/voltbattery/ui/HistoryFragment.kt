@@ -66,6 +66,7 @@ class HistoryFragment : Fragment() {
             b.chipMa.isSelected = sel === b.chipMa
             b.chipTemp.isSelected = sel === b.chipTemp
         }
+        selectChip(b.chipLevel) // métrica inicial: percentual
         b.chipLevel.setOnClickListener {
             selectChip(b.chipLevel)
             b.dcChart.setMetric(DetailChartView.METRIC_LEVEL)

@@ -220,7 +220,7 @@
                     android:layout_height="wrap_content" android:orientation="horizontal"
                     android:layout_marginTop="12dp">
                     <TextView android:id="@+id/chipLevel" style="@style/Widget.Volt.Chip"
-                        android:text="Percentual %" android:selected="true" />
+                        android:text="Percentual %" />
                     <TextView android:id="@+id/chipMa" style="@style/Widget.Volt.Chip"
                         android:text="Corrente mA" />
                     <TextView android:id="@+id/chipTemp" style="@style/Widget.Volt.Chip"
