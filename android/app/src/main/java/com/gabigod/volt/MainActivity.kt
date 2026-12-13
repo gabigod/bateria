@@ -11,6 +11,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.BatteryManager
+import android.os.Bundle
+import android.app.usage.UsageStatsManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 
@@ -139,7 +141,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getAppUsage(hours: Int): String {
             if (!hasUsagePermission()) return "[]"
-            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val end = System.currentTimeMillis()
             val start = end - hours.toLong() * 3600000L
             val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)

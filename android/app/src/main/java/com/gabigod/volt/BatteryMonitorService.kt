@@ -87,7 +87,7 @@ class BatteryMonitorService : Service() {
         }
 
         return builder
-            .setSmallIcon(android.R.drawable.ic_battery)
+            .setSmallIcon(R.drawable.ic_battery)
             .setContentTitle(title)
             .setContentText("%s · %.1f°C · %d mV".format(lineCurrent, tempC, voltMv))
             .setStyle(Notification.BigTextStyle().bigText(

@@ -1,14 +1,10 @@
 package com.gabigod.volt
 
-import android.annotation.SuppressLint
 import android.app.AppOpsManager
-import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
