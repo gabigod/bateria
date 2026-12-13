@@ -66,6 +66,7 @@ class MonitorService : Service() {
     private var lastLevel = -1
     private var lastCcMah = -1f
     private var chargeRateMa = 0f
+    private var alerted80 = false
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -210,6 +211,14 @@ class MonitorService : Service() {
         lastCcMah = counterMah
 
         updateFullCapacity(level, counterMah, charging)
+
+        // Aviso de 80% durante a carga (opcional, estilo AccuBattery).
+        if (charging && level >= 80 && prefs.notifyAt80 && !alerted80) {
+            alerted80 = true
+            fireEightyAlert()
+        } else if (!charging && alerted80) {
+            alerted80 = false
+        }
 
         // --- periodic persistence ---
         if (now - lastDbTs >= DB_INTERVAL_MS) {
@@ -449,6 +458,17 @@ class MonitorService : Service() {
             }
             nm.createNotificationChannel(channel)
         }
+        if (nm.getNotificationChannel(ALERT_CHANNEL) == null) {
+            val alert = NotificationChannel(
+                ALERT_CHANNEL,
+                "Avisos de carga",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Avisa quando a bateria atinge 80%"
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(alert)
+        }
     }
 
     private fun buildNotification(s: Snapshot): Notification {
@@ -457,20 +477,42 @@ class MonitorService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val title = if (s.ts == 0L) getString(R.string.notif_starting)
-        else "${Fmt.pct(s.level)} · ${Fmt.ma(s.currentMa)}"
-        val text = if (s.ts == 0L) getString(R.string.notif_text)
-        else "${Fmt.temp(s.tempC)} · ${Fmt.mah(s.session.mah)} nesta sessão"
+        //4 linhas no estilo AccuBattery (fonte única: util/Notif.kt).
+        val lines = com.gabigod.voltbattery.util.Notif.lines(s)
 
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_bolt)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setColor(NOTIF_COLOR)
+            .setContentTitle("Volt · Monitor de Bateria")
+            .setContentText(lines[0])
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .build()
+    }
+
+    /** Aviso único ao atingir o limite de80% (configurável no app). */
+    private fun fireEightyAlert() {
+        try {
+            val contentIntent = PendingIntent.getActivity(
+                this, 1,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_bolt)
+                .setColor(NOTIF_COLOR)
+                .setContentTitle("Bateria em 80%")
+                .setContentText("Atingiu o limite de 80% — pode desconectar o carregador.")
+                .setContentIntent(contentIntent)
+                .setAutoCancel(true)
+                .build()
+            getSystemService(NotificationManager::class.java).notify(ALERT_ID, n)
+        } catch (t: Throwable) {
+            Log.w(TAG, "80% alert failed", t)
+        }
     }
 
     companion object {
@@ -483,6 +525,9 @@ class MonitorService : Service() {
         private const val NOTIFY_INTERVAL_MS = 30_000L
         private const val CHANNEL_ID = "monitor"
         private const val NOTIF_ID = 1
+        private const val ALERT_CHANNEL = "alert"
+        private const val ALERT_ID = 2
+        private const val NOTIF_COLOR = 0xFFC9F76B.toInt() // lime Volt
 
         fun start(context: Context) {
             val intent = Intent(context, MonitorService::class.java)

@@ -32,6 +32,10 @@ class ChargeFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
+        // Proteção: avisar ao atingir 80%.
+        val prefs = (requireActivity().application as VoltApp).prefs
+        binding.swNotify80.isChecked = prefs.notifyAt80
+        binding.swNotify80.setOnCheckedChangeListener { _, checked -> prefs.notifyAt80 = checked }
         BatteryLive.addListener(listener)
         try {
             render(BatteryLive.snap)
@@ -101,8 +105,8 @@ class ChargeFragment : Fragment() {
             if (charging) abs(s.currentMa) / 3000f else null,
             Color.rgb(201, 247, 107)
         )
-        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f)
-        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f)
+        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f, Palette.temp(s.tempC))
+        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f, Palette.volt(s.voltageMv))
         b.rowAdded.setStat(
             "Nesta sessão",
             if (isChargeSession) "${Fmt.mah(sess.mah)} · ${Fmt.duration(System.currentTimeMillis() - sess.startTs)}" else "—",

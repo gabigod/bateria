@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import com.gabigod.voltbattery.R
 import com.gabigod.voltbattery.VoltApp
 import com.gabigod.voltbattery.data.BatteryLive
+import com.gabigod.voltbattery.data.SessionStats
 import com.gabigod.voltbattery.data.Snapshot
 import com.gabigod.voltbattery.databinding.FragmentHealthBinding
 import com.gabigod.voltbattery.util.Fmt
@@ -37,6 +38,7 @@ class HealthFragment : Fragment() {
         BatteryLive.addListener(listener)
         try {
             render(BatteryLive.snap)
+            renderExtras()
         } catch (t: Throwable) {
             android.util.Log.e("VoltUI", "render health failed", t)
         }
@@ -128,18 +130,65 @@ class HealthFragment : Fragment() {
             if (s.chargeCounterMah > 0f) Fmt.mah(s.chargeCounterMah) else "não suportado",
             null
         )
-        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f)
-        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f)
+        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f, Palette.volt(s.voltageMv))
+        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f, Palette.temp(s.tempC))
         b.rowCurrent.setStat(
             "Corrente agora",
             Fmt.ma(s.currentMa),
-            kotlin.math.abs(s.currentMa) / 3000f
+            kotlin.math.abs(s.currentMa) / 3000f,
+            Palette.current(s.currentMa)
         )
 
         b.note.text = if (s.chargeCounterMah > 0f)
             "A capacidade cheia é estimada a partir do contador de carga do aparelho e refinada a cada carga."
         else
             "Este aparelho não expõe o contador de carga — a capacidade cheia e o mAh total podem ser menos precisos."
+    }
+
+    /** Ciclos de carga e boas práticas derivadas das sessões reais. */
+    private fun renderExtras() {
+        val b = _binding ?: return
+        val db = (requireActivity().application as VoltApp).db
+        val snap = BatteryLive.snap
+        val cycles = snap.cycles
+
+        // Ciclos
+        b.cycValue.text = if (cycles >= 0) "$cycles" else "—"
+        b.cycBar.progress = if (cycles >= 0) cycles.coerceAtMost(1000) else 0
+        b.cycNote.text = if (cycles >= 0) {
+            "Você está em ${cycles / 10}% do caminho até 1.000 ciclos — perda esperada de ~20% na capacidade."
+        } else {
+            "Um ciclo = consumir 100% da capacidade. Seu aparelho ainda não relatou o contador."
+        }
+
+        // Boas práticas com base nas últimas sessões
+        val recent = db.recentSessions(60)
+        val dis = recent.filter { it.type == SessionStats.TYPE_DISCHARGE && !it.isOpen }
+
+        if (dis.isEmpty()) {
+            b.tip1Text.text = "Complete algumas descargas para ver seu histórico."
+        } else {
+            val inBand = dis.count { it.startLevel in 20..80 && it.endLevel >= 20 }
+            val pct = inBand * 100 / dis.size
+            b.tip1Text.text =
+                "$pct% das descargas começaram entre 20% e 80% — manter nessa faixa preserva a saúde."
+        }
+
+        val hot = recent.count { it.maxTempC >= 40f }
+        b.tip2Text.text = if (hot == 0) {
+            "Nenhuma sessão acima de 40 °C. Continua assim!"
+        } else {
+            "$hot sessão(ões) com pico ≥ 40 °C — evite uso pesado enquanto carrega sob calor."
+        }
+
+        val longest = recent
+            .filter { it.type == SessionStats.TYPE_CHARGE && !it.isOpen && it.durationMs > 0 }
+            .maxByOrNull { it.durationMs }
+        b.tip3Text.text = if (longest != null) {
+            Fmt.duration(longest.durationMs)
+        } else {
+            "Sem cargas concluídas ainda."
+        }
     }
 
     private fun healthLabel(health: Int): String = when (health) {

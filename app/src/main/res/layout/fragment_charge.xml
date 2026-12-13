@@ -286,6 +286,28 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- PROTECAO -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Proteção da bateria" />
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swNotify80" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:checked="true" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/protHint" style="@style/TextAppearance.Volt.LabelSmall"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Manter entre 20% e 80% ajuda a preservar a saúde. O Android não deixa o app limitar a carga sozinho — avisamos quando a bateria atingir 80%." />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- DICA -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"

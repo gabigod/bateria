@@ -822,5 +822,41 @@
                     android:textSize="9.5sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- SAUDE DA BATERIA -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Saúde da bateria" />
+                    <TextView android:id="@+id/btnHealth" style="@style/Widget.Volt.Btn"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Ver tudo" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical"
+                    android:layout_marginTop="8dp">
+                    <com.gabigod.voltbattery.ui.GaugeView android:id="@+id/hpGauge"
+                        android:layout_width="104dp" android:layout_height="104dp" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical"
+                        android:layout_marginStart="16dp">
+                        <TextView android:id="@+id/hpStatus" style="@style/TextAppearance.Volt.Hero"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Saúde da bateria" />
+                        <TextView android:id="@+id/hpDesc" style="@style/TextAppearance.Volt.LabelSmall"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Defina a capacidade de projeto" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
     </LinearLayout>
 </ScrollView>

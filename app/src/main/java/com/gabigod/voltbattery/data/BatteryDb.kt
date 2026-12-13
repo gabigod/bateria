@@ -26,6 +26,9 @@ data class SessionRow(
 
 data class LevelSample(val ts: Long, val level: Int, val screenOn: Boolean)
 
+/** Amostra completa para o gráfico detalhado (%/mA/°C). */
+data class MetricSample(val ts: Long, val level: Int, val screenOn: Boolean, val tempC: Float, val ma: Float)
+
 class BatteryDb(context: Context) : SQLiteOpenHelper(context, "volt.db", null, DB_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -150,6 +153,25 @@ class BatteryDb(context: Context) : SQLiteOpenHelper(context, "volt.db", null, D
         ).use { c ->
             while (c.moveToNext()) {
                 out.add(LevelSample(c.getLong(0), c.getInt(1), c.getInt(2) != 0))
+            }
+        }
+        return out
+    }
+
+    /** Amostras completas (com corrente e temperatura) desde [ts], para o gráfico detalhado. */
+    fun metricSamplesSince(ts: Long): List<MetricSample> {
+        val out = ArrayList<MetricSample>()
+        readableDatabase.rawQuery(
+            "SELECT ts, level, screen_on, temp_c, current_ma FROM samples WHERE ts>=? ORDER BY ts ASC",
+            arrayOf(ts.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    MetricSample(
+                        c.getLong(0), c.getInt(1), c.getInt(2) != 0,
+                        c.getFloat(3), c.getFloat(4)
+                    )
+                )
             }
         }
         return out

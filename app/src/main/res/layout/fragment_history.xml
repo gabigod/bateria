@@ -208,36 +208,62 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- GRÁFICO 24H -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/card"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/card_edge"
-            app:strokeWidth="1dp">
+        <!-- GRAFICO DETALHADO -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="Gráfico detalhado" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Nível nas últimas 24h"
-                    android:textColor="@color/text"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                <LinearLayout android:id="@+id/metricChips" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="horizontal"
+                    android:layout_marginTop="12dp">
+                    <TextView android:id="@+id/chipLevel" style="@style/Widget.Volt.Chip"
+                        android:text="Percentual %" android:selected="true" />
+                    <TextView android:id="@+id/chipMa" style="@style/Widget.Volt.Chip"
+                        android:text="Corrente mA" />
+                    <TextView android:id="@+id/chipTemp" style="@style/Widget.Volt.Chip"
+                        android:text="Temperatura °C" />
+                </LinearLayout>
 
-                <com.gabigod.voltbattery.ui.HistoryChartView
-                    android:id="@+id/chart"
-                    android:layout_width="match_parent"
-                    android:layout_height="160dp"
-                    android:layout_marginTop="10dp" />
+                <com.gabigod.voltbattery.ui.DetailChartView android:id="@+id/dcChart"
+                    android:layout_width="match_parent" android:layout_height="200dp"
+                    android:layout_marginTop="8dp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:layout_marginTop="8dp">
+                    <TextView android:id="@+id/dcPeriod" style="@style/Widget.Volt.StatCell"
+                        android:text="Período" />
+                    <TextView android:id="@+id/dcMin" style="@style/Widget.Volt.StatCell"
+                        android:text="Mín" />
+                    <TextView android:id="@+id/dcMax" style="@style/Widget.Volt.StatCell"
+                        android:text="Máx" />
+                    <TextView android:id="@+id/dcAvg" style="@style/Widget.Volt.StatCell"
+                        android:text="Média" />
+                </LinearLayout>
+
+                <TextView style="@style/TextAppearance.Volt.LabelSmall" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                    android:text="Arraste para navegar · pinça para zoom · duplo-toque reinicia · segure para ver o valor" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- CONSUMO DIARIO -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+
+                <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="Consumo diário" />
+
+                <com.gabigod.voltbattery.ui.DailyBarsView android:id="@+id/dailyBars"
+                    android:layout_width="match_parent" android:layout_height="140dp"
+                    android:layout_marginTop="12dp" />
+
+                <TextView style="@style/TextAppearance.Volt.LabelSmall" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                    android:text="Últimos 7 dias · mAh por dia (descarga)" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -277,6 +303,20 @@
                     tools:text="Hoje: 480 mAh descarregados · 2.100 mAh carregados" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- SESSOES / EXPORT -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="Sessões" />
+
+            <TextView android:id="@+id/btnCsv" style="@style/Widget.Volt.CsvBtn"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Exportar CSV" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/emptyState"

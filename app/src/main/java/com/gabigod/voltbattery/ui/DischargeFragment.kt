@@ -13,6 +13,7 @@ import com.gabigod.voltbattery.data.SessionStats
 import com.gabigod.voltbattery.data.Snapshot
 import com.gabigod.voltbattery.databinding.FragmentDischargeBinding
 import com.gabigod.voltbattery.util.Fmt
+import com.gabigod.voltbattery.util.Notif
 import kotlin.math.abs
 
 /** "Ao vivo" tab: ring de previsão, energia consumida, status, sparkline e notificação. */
@@ -32,6 +33,9 @@ class DischargeFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
+        binding.btnHealth.setOnClickListener {
+            (requireActivity() as? MainActivity)?.goToTab(MainActivity.TAB_HEALTH)
+        }
         BatteryLive.addListener(listener)
         try {
             render(BatteryLive.snap)
@@ -85,16 +89,17 @@ class DischargeFragment : Fragment() {
             "Corrente da bateria",
             "${Fmt.w(powerW)} / ${Fmt.ma(s.currentMa)}",
             abs(s.currentMa) / 3000f,
-            Color.rgb(255, 197, 104)
+            Palette.current(s.currentMa)
         )
         val rate = s.rates.combined
         b.rowRate.setStat(
             "Uso médio da bateria",
             if (rate >= 0f) Fmt.rate(-rate) else "—",
-            if (rate >= 0f) rate / 10f else null
+            if (rate >= 0f) rate / 10f else null,
+            if (rate >= 0f) Palette.rate(rate) else Palette.lime
         )
-        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f)
-        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f)
+        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f, Palette.temp(s.tempC))
+        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f, Palette.volt(s.voltageMv))
 
         // Energia consumida
         val sess = s.session
@@ -106,9 +111,11 @@ class DischargeFragment : Fragment() {
         b.energyBar.progress = if (cap > 0f) (sess.mah / cap * 1000f).toInt().coerceIn(0, 1000) else 0
 
         b.screenMah.text = Fmt.mah(sess.screenOnMah)
+        b.screenMah.setTextColor(Palette.orange)
         b.screenShare.text = "${Fmt.duration(sess.screenOnS * 1000)} na tela"
 
         b.sleepTime.text = Fmt.duration(sess.screenOffS * 1000)
+        b.sleepTime.setTextColor(Palette.lilac)
         val totalS = sess.screenOnS + sess.screenOffS
         val sleepShare = if (totalS > 0) (sess.screenOffS * 100 / totalS).toInt() else 0
         b.sleepShare.text = "$sleepShare% do tempo"
@@ -132,23 +139,32 @@ class DischargeFragment : Fragment() {
         b.rtForecast.text = if (hoursComb > 0f) Fmt.hoursLeft(hoursComb) else "—"
         b.sparkLive.setData(win, Color.rgb(201, 247, 107))
 
-        // Prévia da notificação (estilo AccuBattery)
-        val left = if (hoursComb > 0f) Fmt.hoursLeft(hoursComb) else null
+        // Prévia da notificação — mesma fonte (util/Notif) da notificação real.
+        val lines = Notif.lines(s)
         b.nTime.text = Fmt.clock(System.currentTimeMillis())
-        b.nNow.text = if (left != null) "Agora: ${Fmt.ma(s.currentMa)} ($left restantes)"
-        else "Agora: ${Fmt.ma(s.currentMa)}"
+        b.nNow.text = lines[0]
+        b.nAvg.text = lines[1]
+        b.nOn.text = lines[2]
+        b.nOff.text = lines[3]
 
-        val discharge = sess.type == SessionStats.TYPE_DISCHARGE
-        val avgStr = if (discharge) Fmt.ma(-sess.avgCurrentMa) else Fmt.ma(sess.avgCurrentMa)
-        val rateStr = if (rate >= 0f) Fmt.rate(-rate) else "—"
-        b.nAvg.text = "Média: $avgStr · $rateStr (${Fmt.mah(sess.mah)} total)"
-
-        b.nOn.text = if (s.rates.screenOn >= 0f)
-            "Tela ligada: ${Fmt.rate(-s.rates.screenOn)} · ${Fmt.mah(sess.screenOnMah)}"
-        else "Tela ligada: —"
-        b.nOff.text = if (s.rates.screenOff >= 0f)
-            "Tela desligada: ${Fmt.rate(-s.rates.screenOff)} · ${Fmt.mah(sess.screenOffMah)}"
-        else "Tela desligada: —"
+        // Prévia da saúde (acesso rápido à aba Saúde).
+        val design = prefs.designCapacityMah
+        val hp = if (s.fullMah > 0f && design > 0f) s.fullMah / design else -1f
+        b.hpGauge.setProgress(if (hp > 0f) hp else 0f)
+        b.hpGauge.setGradient(0xFFA9F7C9.toInt(), 0xFFB8ED58.toInt())
+        b.hpGauge.setLabel(null)
+        b.hpStatus.text = when {
+            hp <= 0f -> "Defina a saúde"
+            hp >= 0.90f -> "Excelente"
+            hp >= 0.80f -> "Boa"
+            hp >= 0.70f -> "Razoável"
+            else -> "Ruim"
+        }
+        b.hpDesc.text = if (hp > 0f) {
+            "${Fmt.mah(s.fullMah)} de ${Fmt.mah(design.toFloat())} · ${s.cycles} ciclos"
+        } else {
+            "Capacidade cheia estimada após algumas descargas"
+        }
     }
 
     /** Converts a %/h rate into hours left, or -1 when unknown. */

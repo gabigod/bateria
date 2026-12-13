@@ -83,10 +83,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Navega programaticamente para uma aba (atalho dos cards). */
+    fun goToTab(tag: String) {
+        val itemId = when (tag) {
+            TAB_CHARGE -> R.id.nav_charge
+            TAB_HEALTH -> R.id.nav_health
+            TAB_HISTORY -> R.id.nav_history
+            else -> R.id.nav_discharge
+        }
+        binding.bottomNav.selectedItemId = itemId
+    }
+
     companion object {
-        private const val TAB_DISCHARGE = "tab_discharge"
-        private const val TAB_CHARGE = "tab_charge"
-        private const val TAB_HEALTH = "tab_health"
-        private const val TAB_HISTORY = "tab_history"
+        const val TAB_DISCHARGE = "tab_discharge"
+        const val TAB_CHARGE = "tab_charge"
+        const val TAB_HEALTH = "tab_health"
+        const val TAB_HISTORY = "tab_history"
     }
 }

@@ -1,5 +1,6 @@
 package com.gabigod.voltbattery.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -16,7 +17,7 @@ import com.gabigod.voltbattery.databinding.ItemSessionBinding
 import com.gabigod.voltbattery.util.Fmt
 import java.util.Locale
 
-/** "Histórico" tab: KPIs de 7 dias, gráfico 24h, resumo de hoje e lista de sessões. */
+/** "Histórico" tab: KPIs, gráfico detalhado (zoom/pan), consumo diário, resumo e sessões. */
 class HistoryFragment : Fragment() {
 
     private var _binding: FragmentHistoryBinding? = null
@@ -47,8 +48,77 @@ class HistoryFragment : Fragment() {
         val b = _binding ?: return
         val db = (requireActivity().application as VoltApp).db
 
+        val sessions = db.recentSessions(60)
         val since = System.currentTimeMillis() - 24L * 3600 * 1000
-        b.chart.setSamples(db.samplesSince(since))
+
+        // Gráfico detalhado (%/mA/°C) — callback antes para as stats iniciais.
+        b.dcChart.onRangeChange = { period, mn, mx, avg ->
+            val c = _binding ?: return@onRangeChange
+            c.dcPeriod.text = "Período\n$period"
+            c.dcMin.text = "Mín\n$mn"
+            c.dcMax.text = "Máx\n$mx"
+            c.dcAvg.text = "Média\n$avg"
+        }
+        b.dcChart.setSamples(db.metricSamplesSince(since))
+
+        fun selectChip(sel: View) {
+            b.chipLevel.isSelected = sel === b.chipLevel
+            b.chipMa.isSelected = sel === b.chipMa
+            b.chipTemp.isSelected = sel === b.chipTemp
+        }
+        b.chipLevel.setOnClickListener {
+            selectChip(b.chipLevel)
+            b.dcChart.setMetric(DetailChartView.METRIC_LEVEL)
+        }
+        b.chipMa.setOnClickListener {
+            selectChip(b.chipMa)
+            b.dcChart.setMetric(DetailChartView.METRIC_MA)
+        }
+        b.chipTemp.setOnClickListener {
+            selectChip(b.chipTemp)
+            b.dcChart.setMetric(DetailChartView.METRIC_TEMP)
+        }
+
+        // Consumo diário (7 dias, mAh de descarga por dia).
+        val dayLabels = arrayOf("D", "S", "T", "Q", "Q", "S", "S")
+        val all = db.recentSessions(200)
+        val daily = ArrayList<Pair<String, Float>>(7)
+        for (back in 6 downTo 0) {
+            val start = Fmt.startOfToday() - back * 24L * 3600 * 1000
+            val end = start + 24L * 3600 * 1000
+            val dayTotal = all
+                .filter {
+                    it.type == SessionStats.TYPE_DISCHARGE && !it.isOpen &&
+                        it.startTs >= start && it.startTs < end
+                }
+                .sumOf { it.mah.toDouble() }
+                .toFloat()
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = start }
+            daily.add(dayLabels[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1] to dayTotal)
+        }
+        b.dailyBars.setData(daily)
+
+        // Exportar sessões em CSV (compartilhar).
+        b.btnCsv.setOnClickListener {
+            val fmtDate = java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+            val csv = buildString {
+                appendLine("tipo;inicio;fim;duracao;mAh;delta%;tela_on_mAh;tela_off_mAh;temp_max_C")
+                for (s in sessions) {
+                    val tipo = if (s.type == SessionStats.TYPE_DISCHARGE) "descarga" else "carga"
+                    appendLine(
+                        "$tipo;${fmtDate.format(java.util.Date(s.startTs))};" +
+                            "${fmtDate.format(java.util.Date(s.endTs))};" +
+                            "${s.durationMs};${s.mah};${s.deltaPct};" +
+                            "${s.screenOnMah};${s.screenOffMah};${s.maxTempC}"
+                    )
+                }
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_TEXT, csv)
+            }
+            startActivity(Intent.createChooser(send, "Exportar CSV"))
+        }
 
         val today = db.totalsSince(Fmt.startOfToday())
         b.todayTotals.text = buildString {
@@ -82,7 +152,6 @@ class HistoryFragment : Fragment() {
             b.kpiSessNote.text = "$charges recargas"
         }
 
-        val sessions = db.recentSessions(60)
         if (sessions.isEmpty()) {
             b.emptyState.visibility = View.VISIBLE
             b.list.visibility = View.GONE

@@ -29,6 +29,7 @@ class StatBarView @JvmOverloads constructor(
     fun setStat(label: String, value: String, fraction: Float?, color: Int = DEFAULT_COLOR) {
         binding.statLabel.text = label
         binding.statValue.text = value
+        binding.statValue.setTextColor(color) // valor colorido igual à barra (estilo AccuBattery)
         if (fraction == null) {
             binding.statBar.visibility = View.GONE
         } else {

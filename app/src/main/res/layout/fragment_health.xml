@@ -327,5 +327,65 @@
             android:textColor="@color/text_dim"
             android:textSize="11sp"
             tools:text="A capacidade cheia é estimada a partir do contador de carga." />
+
+        <!-- CICLOS -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Ciclos de carga" />
+                    <TextView android:id="@+id/cycValue"
+                        style="@style/TextAppearance.Volt.ValueSmall"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" />
+                </LinearLayout>
+
+                <ProgressBar android:id="@+id/cycBar"
+                    style="@style/Widget.Volt.ProgressBar"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp" android:max="1000" android:progress="0" />
+
+                <TextView android:id="@+id/cycNote" style="@style/TextAppearance.Volt.LabelSmall"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Um ciclo = consumir 100% da capacidade." />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- DICAS -->
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Volt.Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+
+                <TextView style="@style/TextAppearance.Volt.Label" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="Boas práticas" />
+
+                <TextView android:id="@+id/tip1Title" style="@style/TextAppearance.Volt.Label"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:text="Entre 20% e 80%" />
+                <TextView android:id="@+id/tip1Text" style="@style/TextAppearance.Volt.Body"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" android:text="—" />
+
+                <TextView android:id="@+id/tip2Title" style="@style/TextAppearance.Volt.Label"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:text="Calor acima de 40 °C" />
+                <TextView android:id="@+id/tip2Text" style="@style/TextAppearance.Volt.Body"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" android:text="—" />
+
+                <TextView android:id="@+id/tip3Title" style="@style/TextAppearance.Volt.Label"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:text="Carga mais longa" />
+                <TextView android:id="@+id/tip3Text" style="@style/TextAppearance.Volt.Body"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" android:text="—" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
     </LinearLayout>
 </ScrollView>

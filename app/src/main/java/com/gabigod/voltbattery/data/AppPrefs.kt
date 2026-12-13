@@ -21,4 +21,11 @@ class AppPrefs(context: Context) {
         set(value) {
             p.edit().putFloat("full_mah", value).apply()
         }
+
+    /** Avisar ao atingir 80% durante a carga (padrão ligado). */
+    var notifyAt80: Boolean
+        get() = p.getBoolean("notify80", true)
+        set(value) {
+            p.edit().putBoolean("notify80", value).apply()
+        }
 }
