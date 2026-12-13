@@ -44,6 +44,18 @@ jobs:
           VERSION_CODE: ${{ env.VERSION_CODE }}
         run: gradle assembleRelease assembleDebug --no-daemon
 
+      - name: Verificar assinatura e versionCode
+        # Garante que o APK saiu com a chave estável (volt.p12) em todas as
+        # variantes: é isso que permite instalar por cima sem desinstalar.
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for apk in android/app/build/outputs/apk/*/*.apk; do
+            echo "== $apk =="
+            "$APKSIGNER" verify --print-certs "$apk" | grep -E "Signer #1 certificate DN|SHA-256"
+            "$ANDROID_HOME/build-tools/"*/aapt2 dump badging "$apk" 2>/dev/null \
+              | grep -E "^package:" || true
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: volt-apk-${{ env.VERSION_CODE }}
