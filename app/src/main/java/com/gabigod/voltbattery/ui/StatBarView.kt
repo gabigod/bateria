@@ -73,7 +73,7 @@ class StatBarView @JvmOverloads constructor(
         val track = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(4f)
-            gradientOrientation = GradientDrawable.Orientation.LEFT_RIGHT
+            setGradientOrientation(GradientDrawable.Orientation.LEFT_RIGHT)
             setColors(
                 intArrayOf(
                     Color.argb(60, 126, 211, 33),
@@ -85,7 +85,7 @@ class StatBarView @JvmOverloads constructor(
         val fill = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(4f)
-            gradientOrientation = GradientDrawable.Orientation.LEFT_RIGHT
+            setGradientOrientation(GradientDrawable.Orientation.LEFT_RIGHT)
             setColors(intArrayOf(color, darken(color)))
         }
         binding.statBar.progressDrawable = LayerDrawable(arrayOf(track, fill)).apply {

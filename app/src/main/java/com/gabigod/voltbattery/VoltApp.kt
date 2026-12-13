@@ -19,10 +19,11 @@ class VoltApp : Application() {
         prefs = AppPrefs(this)
 
         // Qualquer exceção não tratada vira crash.txt (diagnóstico remoto).
-        val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             CrashLog.write(this, throwable, "uncaught:${thread.name}")
-            prev?.uncaughtExceptionHandler(thread, throwable)
+            android.util.Log.e("Volt", "Uncaught in ${thread.name}", throwable)
+            android.os.Process.killProcess(android.os.Process.myPid())
+            System.exit(10)
         }
     }
 
