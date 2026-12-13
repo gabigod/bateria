@@ -10,3 +10,7 @@ captures/
 *.apk
 *.aab
 build-log.txt
+
+# Projeto web (preview)
+web/node_modules/
+web/dist/
