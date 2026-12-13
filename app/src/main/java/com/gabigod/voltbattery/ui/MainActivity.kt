@@ -29,6 +29,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            boot(savedInstanceState)
+        } catch (t: Throwable) {
+            com.gabigod.voltbattery.util.CrashLog.write(this, t, "MainActivity.onCreate")
+            android.util.Log.e("Volt", "startup failed", t)
+            android.widget.Toast.makeText(
+                this,
+                "Erro ao iniciar o app — detalhes em crash.txt",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            finish()
+        }
+    }
+
+    private fun boot(savedInstanceState: Bundle?) {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

@@ -11,7 +11,13 @@ object Notif {
 
     fun lines(s: Snapshot): List<String> {
         if (s.ts == 0L) {
-            return listOf("Monitor de bateria ativo", "Medindo corrente, temperatura e carga")
+            // Sempre4 itens — consumidores indexam lines[0..3].
+            return listOf(
+                "Monitor de bateria ativo",
+                "Medindo corrente, temperatura e carga",
+                "Tela ligada: —",
+                "Tela desligada: —"
+            )
         }
         val left = remainingHours(s)
         val agora =

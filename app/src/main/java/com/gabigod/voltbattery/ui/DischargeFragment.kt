@@ -1,7 +1,9 @@
 package com.gabigod.voltbattery.ui
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -22,7 +24,13 @@ class DischargeFragment : Fragment() {
     private var _binding: FragmentDischargeBinding? = null
     private val binding get() = _binding!!
 
-    private val listener: (Snapshot) -> Unit = { snap -> render(snap) }
+    private val listener: (Snapshot) -> Unit = { snap ->
+        try {
+            render(snap)
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "render live failed", t)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -36,9 +44,17 @@ class DischargeFragment : Fragment() {
         binding.btnHealth.setOnClickListener {
             (requireActivity() as? MainActivity)?.goToTab(MainActivity.TAB_HEALTH)
         }
+        binding.btnGrantUsage.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (t: Throwable) {
+                android.util.Log.e("VoltUI", "open usage settings failed", t)
+            }
+        }
         BatteryLive.addListener(listener)
         try {
             render(BatteryLive.snap)
+            renderAppUsage()
         } catch (t: Throwable) {
             android.util.Log.e("VoltUI", "render discharge failed", t)
         }
@@ -85,21 +101,33 @@ class DischargeFragment : Fragment() {
 
         // Status da descarga
         val powerW = (s.voltageMv / 1000f) * s.currentMa / 1000f
-        b.rowCurrent.setStat(
+        // Barras com gradiente dinâmico: verde tranquilo → vermelho crítico.
+        val currentSev = (abs(s.currentMa) / 3000f).coerceIn(0f, 1f)
+        b.rowCurrent.setStatGradient(
             "Corrente da bateria",
             "${Fmt.w(powerW)} / ${Fmt.ma(s.currentMa)}",
             abs(s.currentMa) / 3000f,
-            Palette.current(s.currentMa)
+            currentSev
         )
         val rate = s.rates.combined
-        b.rowRate.setStat(
+        b.rowRate.setStatGradient(
             "Uso médio da bateria",
             if (rate >= 0f) Fmt.rate(-rate) else "—",
             if (rate >= 0f) rate / 10f else null,
-            if (rate >= 0f) Palette.rate(rate) else Palette.lime
+            if (rate >= 0f) (rate / 12f).coerceIn(0f, 1f) else 0f
         )
-        b.rowTemp.setStat("Temperatura", Fmt.temp(s.tempC), (s.tempC - 15f) / 30f, Palette.temp(s.tempC))
-        b.rowVoltage.setStat("Tensão", Fmt.mv(s.voltageMv), (s.voltageMv - 3300) / 1100f, Palette.volt(s.voltageMv))
+        b.rowTemp.setStatGradient(
+            "Temperatura",
+            Fmt.temp(s.tempC),
+            (s.tempC - 15f) / 30f,
+            ((s.tempC - 20f) / 25f).coerceIn(0f, 1f)
+        )
+        b.rowVoltage.setStatGradient(
+            "Tensão",
+            Fmt.mv(s.voltageMv),
+            (s.voltageMv - 3300) / 1100f,
+            ((4200f - s.voltageMv) / 900f).coerceIn(0f, 1f)
+        )
 
         // Energia consumida
         val sess = s.session
@@ -165,6 +193,78 @@ class DischargeFragment : Fragment() {
         } else {
             "Capacidade cheia estimada após algumas descargas"
         }
+    }
+
+    /** Consome UsageStats (requer "Acesso ao uso dos apps" concedido). */
+    private fun renderAppUsage() {
+        val b = _binding ?: return
+        if (!hasUsageAccess()) {
+            b.btnGrantUsage.visibility = View.VISIBLE
+            b.usageHint.visibility = View.VISIBLE
+            b.usageList.visibility = View.GONE
+            return
+        }
+        b.btnGrantUsage.visibility = View.GONE
+        b.usageHint.visibility = View.GONE
+        b.usageList.visibility = View.VISIBLE
+        try {
+            val ctx = requireContext()
+            val usm = ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)
+            val start = Fmt.startOfToday()
+            val now = System.currentTimeMillis()
+            val all = usm?.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, start, now)
+                .orEmpty()
+                .filter { it.totalTimeInForeground > 0 }
+            val total = all.sumOf { it.totalTimeInForeground }
+            val todayMah = (requireActivity().application as VoltApp).db.totalsSince(start).dischargeMah
+            val top = all.sortedByDescending { it.totalTimeInForeground }.take(6)
+            val pm = ctx.packageManager
+
+            b.usageList.removeAllViews()
+            if (top.isEmpty() || total <= 0) {
+                b.usageList.addView(
+                    android.widget.TextView(ctx).apply {
+                        text = "Sem dados de uso ainda — abra alguns apps e volte para cá."
+                        setTextSize(12f)
+                        setTextColor(Color.rgb(108, 117, 107))
+                    }
+                )
+                return
+            }
+            for (st in top) {
+                val label = try {
+                    pm.getApplicationLabel(pm.getApplicationInfo(st.packageName, 0)).toString()
+                } catch (_: Throwable) {
+                    st.packageName
+                }
+                val share = st.totalTimeInForeground.toFloat() / total
+                val mah = todayMah * share
+                val mins = st.totalTimeInForeground / 60_000L
+                val timeStr = if (mins >= 60) "${mins / 60}h ${mins % 60}min" else "${mins}min"
+
+                val row = layoutInflater.inflate(R.layout.item_app_usage, b.usageList, false)
+                row.findViewById<android.widget.TextView>(R.id.appUsageName).text = label
+                row.findViewById<android.widget.TextView>(R.id.appUsageTime).text = timeStr
+                row.findViewById<android.widget.TextView>(R.id.appUsageMah).text =
+                    if (todayMah > 0f) Fmt.mah(mah) else "—"
+                b.usageList.addView(row)
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("VoltUI", "usage stats failed", t)
+        }
+    }
+
+    private fun hasUsageAccess(): Boolean = try {
+        val ctx = requireContext()
+        val am = ctx.getSystemService(android.app.AppOpsManager::class.java)
+        val mode = am?.checkOpNoThrow(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            ctx.packageName
+        )
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (_: Throwable) {
+        false
     }
 
     /** Converts a %/h rate into hours left, or -1 when unknown. */

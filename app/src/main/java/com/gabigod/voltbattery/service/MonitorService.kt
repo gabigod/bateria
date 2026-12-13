@@ -81,6 +81,15 @@ class MonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        try {
+            bootService()
+        } catch (t: Throwable) {
+            com.gabigod.voltbattery.util.CrashLog.write(this, t, "MonitorService.onCreate")
+            Log.e(TAG, "onCreate failed", t)
+        }
+    }
+
+    private fun bootService() {
         bm = getSystemService(BATTERY_SERVICE) as BatteryManager
         pm = getSystemService(POWER_SERVICE) as PowerManager
         val app = application as VoltApp
@@ -106,7 +115,25 @@ class MonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIF_ID, buildNotification(Snapshot.EMPTY))
+        try {
+            startForeground(NOTIF_ID, buildNotification(Snapshot.EMPTY))
+        } catch (t: Throwable) {
+            com.gabigod.voltbattery.util.CrashLog.write(this, t, "startForeground")
+            Log.e(TAG, "startForeground failed", t)
+            try {
+                startForeground(
+                    NOTIF_ID,
+                    Notification.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_stat_bolt)
+                        .setContentTitle("Volt · Monitor de Bateria")
+                        .setOngoing(true)
+                        .build()
+                )
+            } catch (t2: Throwable) {
+                com.gabigod.voltbattery.util.CrashLog.write(this, t2, "startForeground-fallback")
+                Log.e(TAG, "fallback foreground failed", t2)
+            }
+        }
         if (!running) {
             running = true
             lastTickTs = System.currentTimeMillis()

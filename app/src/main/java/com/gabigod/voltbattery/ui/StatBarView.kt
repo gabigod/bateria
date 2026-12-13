@@ -3,6 +3,7 @@ package com.gabigod.voltbattery.ui
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -46,6 +47,57 @@ class StatBarView @JvmOverloads constructor(
             }
         }
     }
+
+    /**
+     * Barra com gradiente dinâmico (estilo pedido): trilho mostra a escala
+     * verde→âmbar→vermelho e o preenchimento usa a cor da severidade.
+     * severity:0 = tudo ok (verde),1 = crítico (vermelho).
+     */
+    fun setStatGradient(label: String, value: String, fraction: Float?, severity: Float) {
+        binding.statLabel.text = label
+        binding.statValue.text = value
+        val sev = severity.coerceIn(0f, 1f)
+        val color = when {
+            sev >= 0.70f -> Color.rgb(255, 82, 82)   // vermelho: muito quente / gastando muito
+            sev >= 0.40f -> Color.rgb(255, 197, 104) // âmbar
+            else -> Color.rgb(126, 211, 33)          // verde: tranquilo
+        }
+        binding.statValue.setTextColor(color)
+        if (fraction == null) {
+            binding.statBar.visibility = View.GONE
+            return
+        }
+        binding.statBar.visibility = View.VISIBLE
+        binding.statBar.progress = (fraction.coerceIn(0f, 1f) * MAX).toInt()
+
+        val track = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(4f)
+            gradientOrientation = GradientDrawable.Orientation.LEFT_RIGHT
+            setColors(
+                intArrayOf(
+                    Color.argb(60, 126, 211, 33),
+                    Color.argb(60, 255, 197, 104),
+                    Color.argb(60, 255, 82, 82)
+                )
+            )
+        }
+        val fill = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(4f)
+            gradientOrientation = GradientDrawable.Orientation.LEFT_RIGHT
+            setColors(intArrayOf(color, darken(color)))
+        }
+        binding.statBar.progressDrawable = LayerDrawable(arrayOf(track, fill)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+        }
+    }
+
+    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+
+    private fun darken(c: Int): Int =
+        Color.rgb(Color.red(c) * 3 / 5, Color.green(c) * 3 / 5, Color.blue(c) * 3 / 5)
 
     companion object {
         private const val MAX = 1000
