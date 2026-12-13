@@ -60,7 +60,7 @@ class MainActivity : Activity() {
         fun hasUsagePermission(): Boolean {
             val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val mode = ops.checkOpNoThrow(
-                AppOpsManager.OP_GET_USAGE_STATS,
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
                 android.os.Process.myUid(),
                 packageName,
             )
